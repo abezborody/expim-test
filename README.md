@@ -1,8 +1,22 @@
-# EXPIM
+# EXPIM-TEST
 
-Локальный прототип аналитики продаж на маркетплейсах: React SPA, FastAPI и SQLite. Реализованы каталог, обзор с диаграммами и разбивкой, журнал операций, остатки по партиям, детализация продажи, запись поступлений и продаж с пересчётом FIFO, а также атомарный сброс демоданных. Все операции [контракта OpenAPI](docs/openapi.yaml) доступны под `/api`.
+Локальный прототип аналитики продаж на маркетплейсах: React SPA, FastAPI и SQLite.
 
 ## Запуск
+
+### Docker Compose
+
+Установите Docker с плагином Compose и выполните из корня проекта.
+
+```sh
+docker compose up --build --wait
+```
+
+Откройте [EXPIM](http://127.0.0.1:8080) или [Swagger UI](http://127.0.0.1:8080/docs). При первом запуске API загружает демоданные в SQLite. Добавленные операции хранятся в томе `expim-data` и сохраняются после `docker compose down` и следующего запуска.
+
+Чтобы выбрать другой порт, укажите его при запуске, например `EXPIM_PORT=8081 docker compose up --build --wait`. По умолчанию приложение доступно на `127.0.0.1`. Для доступа с другой машины укажите адрес интерфейса через `EXPIM_HOST`.
+
+### Локальная разработка
 
 Нужны Python 3.12+, uv, Node.js 22.13+ (ветка 22), 24 или 26+ и npm. Выполните из корня проекта.
 
@@ -21,22 +35,18 @@ uv sync --directory apps/api
 - В меню «Демо» выберите «Сбросить демоданные» и подтвердите: после пустого ответа `204` локальные данные заменяются исходным набором из `docs/fixtures/demo.json`, а SPA возвращает период 01–07.12.2026. Эквивалент без UI: `curl -X POST http://127.0.0.1:8000/api/demo/reset`. Сброс удаляет добавленные операции, поэтому не направляйте его на пользовательскую БД.
 - Денежные суммы хранятся и передаются целыми копейками. Даты принимаются строго в формате `YYYY-MM-DD`. Идентификаторы, количества, цены, расходы и их накопленные итоги ограничены JavaScript-safe диапазоном до 9 007 199 254 740 991; превышение возвращает `422` по полю без сохранения изменений. Границы и правила расчёта описаны в [OpenAPI](docs/openapi.yaml) и [ASSUMPTIONS.md](ASSUMPTIONS.md).
 
-## Компоненты интерфейса
-
-В apps/web настроены Tailwind CSS 4 и shadcn/ui. Переменные темы находятся в src/style.css, компоненты — в src/components/ui. Чтобы добавить компонент, выполните из apps/web команду `npx shadcn@latest add card`.
-
 ## Проверки
 
 Все команды выполняются из корня после установки зависимостей.
 
-| Команда | Назначение |
-|---|---|
-| `npm test` | Тесты API и компонентные тесты SPA |
-| `npm run test:api` | pytest, FastAPI TestClient и генеративные тесты Hypothesis на временной SQLite |
-| `npm run test:web` | Vitest, jsdom, React Testing Library, user-event и MSW |
-| `npm run test:coverage` | Покрытие Python через pytest-cov и TypeScript через V8 |
-| `npm run test:e2e` | Playwright с Chromium на ширинах 390 и 1280 px |
-| `npm run check` | Ruff, Oxlint, TypeScript для E2E и SPA, сборка Vite и `npm test` |
+| Команда                 | Назначение                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `npm test`              | Тесты API и компонентные тесты SPA                                             |
+| `npm run test:api`      | pytest, FastAPI TestClient и генеративные тесты Hypothesis на временной SQLite |
+| `npm run test:web`      | Vitest, jsdom, React Testing Library, user-event и MSW                         |
+| `npm run test:coverage` | Покрытие Python через pytest-cov и TypeScript через V8                         |
+| `npm run test:e2e`      | Playwright с Chromium на ширинах 390 и 1280 px                                 |
+| `npm run check`         | Ruff, Oxlint, TypeScript для E2E и SPA, сборка Vite и `npm test`               |
 
 Перед первым запуском E2E установите браузер через `npx playwright install chromium`. Playwright самостоятельно запускает FastAPI на 127.0.0.1:18000 с временной БД и Vite на 127.0.0.1:15173. Оба порта должны быть свободны.
 
