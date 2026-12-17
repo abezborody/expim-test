@@ -1,0 +1,363 @@
+openapi: 3.1.0
+info:
+  title: EXPIM
+  version: 0.1.0
+  description: |
+    Целевой контракт прототипа. Реализован только GET /health.
+    Все денежные поля — целые копейки, проценты — десятичные строки с двумя знаками.
+    Даты включительны. Без границ берётся вся история. Остатки считаются на конец периода.
+    Списание FIFO охватывает всю историю до фильтрации.
+servers:
+  - url: /api
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Проверить доступность API
+      responses:
+        '200':
+          description: API доступен
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, const: ok}
+  /products:
+    get:
+      operationId: listProducts
+      summary: Получить товары с доступными площадками
+      responses:
+        '200':
+          description: Каталог для формы операции
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, sku, name, marketplaces]
+                  properties:
+                    id: {$ref: '#/components/schemas/Id'}
+                    sku: {type: string}
+                    name: {type: string}
+                    marketplaces:
+                      type: array
+                      items: {$ref: '#/components/schemas/Market'}
+  /analytics/summary:
+    get:
+      operationId: getSummary
+      summary: Получить показатели за период и склад на конец периода
+      parameters:
+        - {$ref: '#/components/parameters/From'}
+        - {$ref: '#/components/parameters/To'}
+      responses:
+        '200':
+          description: Итоги
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Metrics'}
+                  - type: object
+                    required: [stock_quantity, stock_value, expense_percent]
+                    properties:
+                      stock_quantity: {type: integer, minimum: 0}
+                      stock_value: {$ref: '#/components/schemas/Money'}
+                      expense_percent: {$ref: '#/components/schemas/Percent'}
+              example:
+                sold_quantity: 5
+                revenue: 690000
+                cost: 400000
+                expense_total: 129000
+                expenses: {commission: 69000, logistics: 27000, advertising: 33000}
+                profit: 161000
+                margin_percent: '23.33'
+                expense_percent: '18.70'
+                stock_quantity: 4
+                stock_value: 280000
+        '422': {$ref: '#/components/responses/Invalid'}
+  /analytics/breakdown:
+    get:
+      operationId: getBreakdown
+      summary: Получить показатели и ссылки на продажи по группам
+      parameters:
+        - {$ref: '#/components/parameters/From'}
+        - {$ref: '#/components/parameters/To'}
+        - name: group_by
+          in: query
+          schema: {type: string, enum: [product, marketplace], default: product}
+      responses:
+        '200':
+          description: Группы с продажами. Сортировка выполняется в SPA.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [key, name, metrics, sale_ids]
+                  properties:
+                    key: {description: ID товара или код площадки, oneOf: [{$ref: '#/components/schemas/Id'}, {$ref: '#/components/schemas/Market'}]}
+                    name: {type: string}
+                    metrics: {$ref: '#/components/schemas/Metrics'}
+                    sale_ids: {type: array, items: {$ref: '#/components/schemas/Id'}}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /inventory:
+    get:
+      operationId: getInventory
+      summary: Получить остатки по товарам и партиям
+      parameters:
+        - {$ref: '#/components/parameters/To'}
+      responses:
+        '200':
+          description: Товары с положительным остатком
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [product_id, quantity, value, average_unit_cost, batches]
+                  properties:
+                    product_id: {$ref: '#/components/schemas/Id'}
+                    quantity: {$ref: '#/components/schemas/Quantity'}
+                    value: {$ref: '#/components/schemas/Money'}
+                    average_unit_cost: {$ref: '#/components/schemas/Money'}
+                    batches:
+                      type: array
+                      items: {$ref: '#/components/schemas/BatchLine'}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /operations:
+    get:
+      operationId: listOperations
+      summary: Получить журнал в хронологическом порядке
+      parameters:
+        - {$ref: '#/components/parameters/From'}
+        - {$ref: '#/components/parameters/To'}
+      responses:
+        '200':
+          description: Идентификатор уникален внутри типа операции
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - {$ref: '#/components/schemas/Purchase'}
+                    - {$ref: '#/components/schemas/Sale'}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /sales/{id}:
+    get:
+      operationId: getSale
+      summary: Объяснить расчёт прибыли по продаже
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      responses:
+        '200':
+          description: Продажа с детализацией FIFO
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SaleDetail'}
+        '404': {$ref: '#/components/responses/Missing'}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /purchases:
+    post:
+      operationId: addPurchase
+      summary: Записать поступление и пересчитать FIFO товара
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PurchaseInput'}
+            example: {date: '2026-11-30', product_id: 1, quantity: 1, unit_cost: 50000}
+      responses:
+        '201':
+          description: Созданная партия
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Purchase'}
+        '404': {$ref: '#/components/responses/Missing'}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /sales:
+    post:
+      operationId: addSale
+      summary: Записать продажу с проверкой последующих списаний
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SaleInput'}
+            example:
+              date: '2026-12-05'
+              product_id: 1
+              marketplace: ozon
+              quantity: 2
+              unit_price: 150000
+              expenses: {commission: 30000, logistics: 10000, advertising: 15000}
+      responses:
+        '201':
+          description: Созданная продажа
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SaleDetail'}
+        '404': {$ref: '#/components/responses/Missing'}
+        '409':
+          description: Остатка недостаточно. Транзакция отменена.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [detail, product_id, date, available, requested]
+                properties:
+                  detail: {type: string}
+                  product_id: {$ref: '#/components/schemas/Id'}
+                  date: {type: string, format: date}
+                  available: {type: integer, minimum: 0}
+                  requested: {$ref: '#/components/schemas/Quantity'}
+              example:
+                detail: Недостаточно товара А на 07.12. Доступно 1 шт., запрошено 3 шт.
+                product_id: 1
+                date: '2026-12-07'
+                available: 1
+                requested: 3
+        '422': {$ref: '#/components/responses/Invalid'}
+  /demo/reset:
+    post:
+      operationId: resetDemo
+      summary: Атомарно заменить локальные данные демонстрационным набором из SPEC
+      responses:
+        '204': {description: Данные восстановлены}
+components:
+  parameters:
+    From:
+      name: date_from
+      in: query
+      schema: {type: string, format: date}
+    To:
+      name: date_to
+      in: query
+      schema: {type: string, format: date}
+  responses:
+    Invalid:
+      description: Ошибка поля или неверный период
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [detail]
+            properties:
+              detail:
+                type: array
+                items:
+                  type: object
+                  required: [loc, msg, type]
+                  properties:
+                    loc: {type: array, items: {type: [string, integer]}}
+                    msg: {type: string}
+                    type: {type: string}
+    Missing:
+      description: Товар, карточка площадки или продажа не найдены
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [detail]
+            properties:
+              detail: {type: string}
+  schemas:
+    Id: {type: integer, minimum: 1}
+    Quantity: {type: integer, minimum: 1}
+    Money: {type: integer, minimum: 0, description: Копейки}
+    Market: {type: string, enum: [ozon, wb]}
+    Percent:
+      type: [string, 'null']
+      pattern: '^-?[0-9]+[.][0-9]{2}$'
+      description: При нулевой выручке возвращается null
+    ExpenseInput:
+      type: object
+      additionalProperties: false
+      properties:
+        commission: {$ref: '#/components/schemas/Money', default: 0}
+        logistics: {$ref: '#/components/schemas/Money', default: 0}
+        advertising: {$ref: '#/components/schemas/Money', default: 0}
+    Expenses:
+      allOf:
+        - {$ref: '#/components/schemas/ExpenseInput'}
+        - {type: object, required: [commission, logistics, advertising]}
+    Metrics:
+      type: object
+      required: [sold_quantity, revenue, cost, expenses, expense_total, profit, margin_percent]
+      properties:
+        sold_quantity: {type: integer, minimum: 0}
+        revenue: {$ref: '#/components/schemas/Money'}
+        cost: {$ref: '#/components/schemas/Money'}
+        expenses: {$ref: '#/components/schemas/Expenses'}
+        expense_total: {$ref: '#/components/schemas/Money'}
+        profit: {type: integer, description: Прибыль в копейках с учётом убытка}
+        margin_percent: {$ref: '#/components/schemas/Percent'}
+    BatchLine:
+      type: object
+      description: Количество и стоимость оставшихся или списанных единиц партии
+      required: [batch_id, date, quantity, unit_cost, value]
+      properties:
+        batch_id: {$ref: '#/components/schemas/Id'}
+        date: {type: string, format: date}
+        quantity: {$ref: '#/components/schemas/Quantity'}
+        unit_cost: {$ref: '#/components/schemas/Money'}
+        value: {$ref: '#/components/schemas/Money'}
+    OperationInput:
+      type: object
+      required: [date, product_id, quantity]
+      properties:
+        date: {type: string, format: date}
+        product_id: {$ref: '#/components/schemas/Id'}
+        quantity: {$ref: '#/components/schemas/Quantity'}
+    PurchaseInput:
+      allOf:
+        - {$ref: '#/components/schemas/OperationInput'}
+        - type: object
+          required: [unit_cost]
+          properties:
+            unit_cost: {$ref: '#/components/schemas/Money'}
+    SaleInput:
+      allOf:
+        - {$ref: '#/components/schemas/OperationInput'}
+        - type: object
+          required: [marketplace, unit_price]
+          properties:
+            marketplace: {$ref: '#/components/schemas/Market'}
+            unit_price: {$ref: '#/components/schemas/Money'}
+            expenses: {$ref: '#/components/schemas/ExpenseInput', default: {}}
+    Purchase:
+      allOf:
+        - {$ref: '#/components/schemas/PurchaseInput'}
+        - type: object
+          required: [id, kind]
+          properties:
+            id: {$ref: '#/components/schemas/Id'}
+            kind: {type: string, const: purchase}
+    Sale:
+      allOf:
+        - {$ref: '#/components/schemas/SaleInput'}
+        - type: object
+          required: [id, kind, expenses]
+          properties:
+            id: {$ref: '#/components/schemas/Id'}
+            kind: {type: string, const: sale}
+            expenses: {$ref: '#/components/schemas/Expenses'}
+    SaleDetail:
+      allOf:
+        - {$ref: '#/components/schemas/Sale'}
+        - type: object
+          required: [metrics, allocations]
+          properties:
+            metrics: {$ref: '#/components/schemas/Metrics'}
+            allocations:
+              type: array
+              minItems: 1
+              items: {$ref: '#/components/schemas/BatchLine'}

@@ -1,0 +1,11 @@
+{
+  "name": "expim",
+  "private": true,
+  "workspaces": ["apps/web"],
+  "scripts": {
+    "dev:api": "uv run --directory apps/api fastapi dev",
+    "dev:web": "npm run dev -w apps/web",
+    "build": "npm run build -w apps/web",
+    "test": "uv run --directory apps/api pytest && npm run build"
+  }
+}
