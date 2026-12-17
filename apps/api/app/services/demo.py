@@ -2,10 +2,18 @@ import json
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models import Marketplace, MarketplaceProduct, Product
+from app.models import (
+    Expense,
+    Marketplace,
+    MarketplaceProduct,
+    Product,
+    PurchaseBatch,
+    Sale,
+    SaleAllocation,
+)
 from app.services.operations import add_purchase, add_sale
 
 DEMO_FIXTURE_PATH = (
@@ -72,3 +80,18 @@ def load_demo_if_empty(session: Session, fixture_path: Path | None = None) -> No
     product_count = session.scalar(select(func.count(Product.id))) or 0
     if product_count == 0:
         load_demo_fixture(session, fixture_path)
+
+
+def reset_demo(session: Session, fixture_path: Path | None = None) -> None:
+    for model in (
+        SaleAllocation,
+        Expense,
+        Sale,
+        PurchaseBatch,
+        MarketplaceProduct,
+        Product,
+        Marketplace,
+    ):
+        session.execute(delete(model))
+    session.flush()
+    load_demo_fixture(session, fixture_path)

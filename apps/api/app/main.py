@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -28,6 +28,7 @@ from app.schemas import (
 )
 from app.services.breakdown import get_breakdown as get_breakdown_service
 from app.services.catalog import list_products as list_products_service
+from app.services.demo import reset_demo as reset_demo_service
 from app.services.inventory import get_inventory as get_inventory_service
 from app.services.operations import ShortageError
 from app.services.operations import add_purchase as add_purchase_service
@@ -173,6 +174,15 @@ def add_sale(payload: SaleInput, session: SessionDep) -> dict | JSONResponse:
             },
         )
     return result
+
+
+@router.post(
+    "/demo/reset", status_code=204, response_class=Response, tags=["demo"]
+)
+def reset_demo(session: SessionDep) -> Response:
+    with session.begin():
+        reset_demo_service(session)
+    return Response(status_code=204)
 
 
 @router.get("/sales/{id}", response_model=SaleDetailOut, tags=["sales"])
