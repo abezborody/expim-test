@@ -126,21 +126,24 @@ test('shows the default period overview from the live API and expense categories
   await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-01')
   await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
 
+  const indicators = page.getByRole('region', { name: 'Показатели за период' })
+  await expect(indicators.getByRole('button').or(indicators.getByRole('group'))).toHaveText([
+    /^Выручка\s*6 900 ₽$/,
+    /^Расходы\s*1 290 ₽$/,
+    /^Прибыль\s*1 610 ₽$/,
+    /^Маржинальность\s*23,33%$/,
+    /^В товарах\s*2 800 ₽$/,
+  ])
+
   await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('Прибыль', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('1 610 ₽', { exact: true })).toBeVisible()
-  await expect(page.getByText('Маржа 23,33%', { exact: true })).toBeVisible()
-  await expect(
-    page.getByText('Себестоимость 4 000 ₽', { exact: true }),
-  ).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Маржинальность' }).getByText('23,33%', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('6 900 ₽', { exact: true })).toBeVisible()
-  await expect(page.getByText('Продано 5 шт.', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('1 290 ₽', { exact: true })).toBeVisible()
-  await expect(page.getByText('18,70% выручки', { exact: true })).toBeVisible()
   await expect(
-    page.getByText('В товаре на 07.12.2026', { exact: true }),
+    page.getByText('В товарах', { exact: true }),
   ).toBeVisible()
   await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('2 800 ₽', { exact: true })).toBeVisible()
-  await expect(page.getByText('4 шт.', { exact: true })).toBeVisible()
 
   await expect(
     page.getByText('Расходы по категориям', { exact: true }),
@@ -165,13 +168,14 @@ test('shows the default period overview from the live API and expense categories
 test('labels the charts and opens a calendar from each date field', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Диаграммы за период' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Финансовый отчёт по товарам' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Отчет по товарам', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Диаграмма прибыли' }).locator('.recharts-pie-sector')).toHaveCount(2)
   await expect(page.locator('.recharts-pie-sector')).toHaveCount(5)
 
   const start = page.getByLabel('Начало периода', { exact: true })
   const end = page.getByLabel('Конец периода', { exact: true })
   const reset = page.getByRole('button', { name: 'Сбросить демо', exact: true })
+  await expect(reset).toHaveText('')
   await expect(page.getByText('Начало периода', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Конец периода', { exact: true })).toHaveCount(0)
   const [startBox, endBox, resetBox] = await Promise.all(
@@ -230,15 +234,13 @@ test('shows zero-sales days 03 and 04 with closing stock and dashed percentages'
   await expect(end).toBeFocused()
   await end.fill('2026-12-03')
   await expect(
-    page.getByText('В товаре на 03.12.2026', { exact: true }),
+    page.getByText('В товарах', { exact: true }),
   ).toBeVisible()
   await expect(
     page.getByText('За этот период продаж нет', { exact: true }),
   ).toBeVisible()
-  await expect(page.getByText('Маржа —', { exact: true })).toBeVisible()
-  await expect(page.getByText('— выручки', { exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Маржинальность' }).getByText('—', { exact: true })).toBeVisible()
   await expect(page.getByText('3 800 ₽', { exact: true })).toBeVisible()
-  await expect(page.getByText('4 шт.', { exact: true })).toBeVisible()
   expect(
     await page.getByText('0 ₽', { exact: true }).count(),
   ).toBeGreaterThanOrEqual(3)
@@ -249,15 +251,13 @@ test('shows zero-sales days 03 and 04 with closing stock and dashed percentages'
 
   await end.fill('2026-12-04')
   await expect(
-    page.getByText('В товаре на 04.12.2026', { exact: true }),
+    page.getByText('В товарах', { exact: true }),
   ).toBeVisible()
   await expect(
     page.getByText('За этот период продаж нет', { exact: true }),
   ).toBeVisible()
-  await expect(page.getByText('Маржа —', { exact: true })).toBeVisible()
-  await expect(page.getByText('— выручки', { exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Маржинальность' }).getByText('—', { exact: true })).toBeVisible()
   await expect(page.getByText('6 800 ₽', { exact: true })).toBeVisible()
-  await expect(page.getByText('9 шт.', { exact: true })).toBeVisible()
   const totals04 = await getInventoryTotals(request, '2026-12-04')
   expect(totals04).toEqual({ quantity: 9, value: 680000 })
   expect(totals04.quantity).toBe(day04.stock_quantity)
@@ -279,18 +279,13 @@ test('shows 06.12 alone with FIFO cost, expenses, profit and closing stock', asy
   await page.getByLabel('Начало периода').fill('2026-12-06')
   await page.getByLabel('Конец периода').fill('2026-12-06')
   await expect(
-    page.getByText('В товаре на 06.12.2026', { exact: true }),
+    page.getByText('В товарах', { exact: true }),
   ).toBeVisible()
   await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('200 ₽', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('1 500 ₽', { exact: true })).toBeVisible()
-  await expect(page.getByText('Маржа 13,33%', { exact: true })).toBeVisible()
-  await expect(
-    page.getByText('Себестоимость 1 000 ₽', { exact: true }),
-  ).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Маржинальность' }).getByText('13,33%', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('300 ₽', { exact: true })).toBeVisible()
-  await expect(page.getByText('20,00% выручки', { exact: true })).toBeVisible()
   await expect(page.getByText('4 000 ₽', { exact: true })).toBeVisible()
-  await expect(page.getByText('6 шт.', { exact: true })).toBeVisible()
   await expect(
     page.getByText('За этот период продаж нет', { exact: true }),
   ).toHaveCount(0)
@@ -403,4 +398,27 @@ test('isolated API scenarios reconcile summary SQL and responses with SPEC', asy
     result.status,
     `${String(result.error ?? '')}\n${result.stdout}\n${result.stderr}`,
   ).toBe(0)
+})
+
+test('switches inclusive local periods and clears the preset on manual edits', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-02T12:00:00Z'))
+  await page.goto('/')
+  const start = page.getByLabel('Начало периода', { exact: true })
+  const end = page.getByLabel('Конец периода', { exact: true })
+  const presets = page.getByRole('group', { name: 'Последние дни, включая сегодня' })
+  for (const [label, from] of [
+    ['Сегодня', '2027-01-02'],
+    ['3 дня', '2026-12-31'],
+    ['7 дней', '2026-12-27'],
+    ['30 дней', '2026-12-04'],
+  ]) {
+    const button = presets.getByRole('button', { name: label, exact: true })
+    await button.press('Enter')
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(start).toHaveValue(from)
+    await expect(end).toHaveValue('2027-01-02')
+  }
+  await expectNoHorizontalOverflow(page)
+  await start.fill('2026-12-05')
+  await expect(presets.getByRole('button', { pressed: true })).toHaveCount(0)
 })

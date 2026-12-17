@@ -179,7 +179,7 @@ test('shows SPEC product and marketplace rows, chart labels, summary total and k
   }
   const summary = page.getByRole('region', { name: 'Показатели за период' })
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Маржа 23,33%', { exact: true })).toBeVisible()
+  await expect(summary.getByRole('group', { name: 'Маржинальность' }).getByText('23,33%', { exact: true })).toBeVisible()
 
   const productToggle = page.getByRole('radio', { name: 'По товарам' })
   const marketplaceToggle = page.getByRole('radio', { name: 'По площадкам' })
@@ -230,7 +230,7 @@ test('shows SPEC product and marketplace rows, chart labels, summary total and k
   await expect(chart.getByText('1 410 ₽', { exact: true }).first()).toBeVisible()
   await expect(chart.getByText('200 ₽', { exact: true }).first()).toBeVisible()
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Маржа 23,33%', { exact: true })).toBeVisible()
+  await expect(summary.getByRole('group', { name: 'Маржинальность' }).getByText('23,33%', { exact: true })).toBeVisible()
   await expectNoBodyOverflow(page)
   await expectTableScrollsInContainer(page)
 })
@@ -330,9 +330,7 @@ test('shows empty groups for 03.12 while keeping closing stock visible', async (
 
   const summary = page.getByRole('region', { name: 'Показатели за период' })
   await expect(summary.getByText('3 800 ₽', { exact: true })).toBeVisible()
-  await expect(summary.getByText('4 шт.', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Маржа —', { exact: true })).toBeVisible()
-  await expect(summary.getByText('— выручки', { exact: true })).toBeVisible()
+  await expect(summary.getByRole('group', { name: 'Маржинальность' }).getByText('—', { exact: true })).toBeVisible()
   await expect(
     page.getByText('За этот период продаж нет', { exact: true }),
   ).toBeVisible()
@@ -373,7 +371,6 @@ test('shows empty groups for 03.12 while keeping closing stock visible', async (
     '—',
   ])
   await expect(summary.getByText('3 800 ₽', { exact: true })).toBeVisible()
-  await expect(summary.getByText('4 шт.', { exact: true })).toBeVisible()
   await expectNoBodyOverflow(page)
   await expectTableScrollsInContainer(page)
 })
@@ -455,7 +452,7 @@ test('renders negative values and keeps undefined margin last among numeric perc
   )
   const summary = page.getByRole('region', { name: 'Показатели за период' })
   await expect(summary.getByText('−110 ₽', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Маржа −36,67%', { exact: true })).toBeVisible()
+  await expect(summary.getByRole('group', { name: 'Маржинальность' }).getByText('−36,67%', { exact: true })).toBeVisible()
   const chart = page.getByRole('region', { name: 'Диаграмма прибыли' })
   await expect(chart.getByText('−100 ₽', { exact: true }).first()).toBeVisible()
   await expect(chart.getByText('−110 ₽', { exact: true }).first()).toBeVisible()

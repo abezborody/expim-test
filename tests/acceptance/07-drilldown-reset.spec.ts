@@ -259,7 +259,7 @@ test('group expansion lists only linked sales and opens the same panel as the jo
   await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-03')
   await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
 
-  await navigate(page, 'Журнал', '#journal')
+  await navigate(page, 'Операции', '#journal')
   await expect(
     page.getByRole('heading', { name: 'Журнал', exact: true }),
   ).toBeVisible()
@@ -312,11 +312,11 @@ test('stock indicator opens inventory with expandable batches and preserves the 
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
   await setPeriod(page, '2026-12-01', '2026-12-03')
   await expect(
-    page.getByText('В товаре на 03.12.2026', { exact: true }),
+    page.getByText('В товарах', { exact: true }),
   ).toBeVisible()
 
   const stockButton = summary.getByRole('button', {
-    name: /В товаре на 03\.12\.2026/,
+    name: /В товарах/,
   })
   await stockButton.focus()
   await expect(stockButton).toBeFocused()
@@ -367,7 +367,7 @@ test('stock indicator opens inventory with expandable batches and preserves the 
   await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-01')
   await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-03')
   await expect(
-    page.getByText('В товаре на 03.12.2026', { exact: true }),
+    page.getByText('В товарах', { exact: true }),
   ).toBeVisible()
 })
 
@@ -401,7 +401,7 @@ test('reset can be cancelled, keeps data on failure and restores baseline twice'
   await expect(summary.getByText('2 110 ₽', { exact: true })).toBeVisible()
   await setPeriod(page, '2026-12-02', '2026-12-06')
   await expect(
-    page.getByText('В товаре на 06.12.2026', { exact: true }),
+    page.getByText('В товарах', { exact: true }),
   ).toBeVisible()
   await expect(summary.getByText('1 350 ₽', { exact: true })).toBeVisible()
 
@@ -454,7 +454,7 @@ test('reset can be cancelled, keeps data on failure and restores baseline twice'
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
   await expect(summary.getByText('2 800 ₽', { exact: true })).toBeVisible()
   await expect(
-    page.getByText('В товаре на 07.12.2026', { exact: true }),
+    page.getByText('В товарах', { exact: true }),
   ).toBeVisible()
   const afterFirstReset = await fetchJournal(request)
   expect(afterFirstReset.filter((item) => item.kind === 'purchase')).toHaveLength(3)
@@ -472,7 +472,7 @@ test('reset can be cancelled, keeps data on failure and restores baseline twice'
   expect(secondPurchase.status()).toBe(201)
   await page.getByLabel('Конец периода').fill('2026-12-08')
   await expect(
-    page.getByText('В товаре на 08.12.2026', { exact: true }),
+    page.getByText('В товарах', { exact: true }),
   ).toBeVisible()
   await expect(summary.getByText('4 200 ₽', { exact: true })).toBeVisible()
 
@@ -505,7 +505,7 @@ test('reset can be cancelled, keeps data on failure and restores baseline twice'
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
   await expect(summary.getByText('2 800 ₽', { exact: true })).toBeVisible()
   await expect(
-    page.getByText('В товаре на 07.12.2026', { exact: true }),
+    page.getByText('В товарах', { exact: true }),
   ).toBeVisible()
   const afterSecondReset = await fetchJournal(request)
   expect(afterSecondReset.filter((item) => item.kind === 'purchase')).toHaveLength(3)

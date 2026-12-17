@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { format, parseISO } from 'date-fns'
+import { format, parseISO, subDays } from 'date-fns'
 import { CalendarDays } from 'lucide-react'
 import { ru } from 'react-day-picker/locale'
 
@@ -8,6 +8,20 @@ import { Calendar } from '@/components/ui/calendar'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Period } from '@/lib/period'
+
+const presets = [
+  { days: 1, label: 'Сегодня' },
+  { days: 3, label: '3 дня' },
+  { days: 7, label: '7 дней' },
+  { days: 30, label: '30 дней' },
+]
+
+function recentPeriod(days: number, today: Date): Period {
+  return {
+    from: format(subDays(today, days - 1), 'yyyy-MM-dd'),
+    to: format(today, 'yyyy-MM-dd'),
+  }
+}
 
 function PeriodDateField({
   id,
@@ -32,7 +46,7 @@ function PeriodDateField({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <div className="relative">
+      <div className="relative min-w-0">
         <PopoverTrigger asChild>
           <Input
             id={id}
@@ -51,7 +65,7 @@ function PeriodDateField({
               }
             }}
             aria-keyshortcuts="Enter Alt+ArrowDown"
-            className="h-8 w-[8.75rem] px-2 pr-7 [&::-webkit-calendar-picker-indicator]:hidden"
+            className="h-8 w-full px-2 pr-7 [&::-webkit-calendar-picker-indicator]:hidden"
           />
         </PopoverTrigger>
         <CalendarDays aria-hidden="true" className="pointer-events-none absolute top-2 right-2 size-4 text-muted-foreground" />
@@ -95,22 +109,53 @@ export function PeriodPicker({
   period: Period
   onChange: (period: Period) => void
 }) {
+  const today = new Date()
+
   return (
-    <div role="group" aria-label="Период" className="flex flex-wrap gap-2">
-      <PeriodDateField
-        id="period-from"
-        label="Начало периода"
-        value={period.from}
-        fallbackDate={period.to}
-        onChange={(from) => onChange({ ...period, from })}
-      />
-      <PeriodDateField
-        id="period-to"
-        label="Конец периода"
-        value={period.to}
-        fallbackDate={period.from}
-        onChange={(to) => onChange({ ...period, to })}
-      />
+    <div
+      role="group"
+      aria-label="Период"
+      className="order-last flex w-full flex-wrap gap-2 xl:order-none xl:w-[35rem]"
+    >
+      <div
+        role="group"
+        aria-label="Последние дни, включая сегодня"
+        className="flex grow basis-[16.5rem] rounded-lg bg-muted p-0.5"
+      >
+        {presets.map(({ days, label }) => {
+          const range = recentPeriod(days, today)
+          const active = period.from === range.from && period.to === range.to
+          return (
+            <Button
+              key={days}
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-pressed={active}
+              className="flex-1 px-2 text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm md:h-7"
+              onClick={() => onChange(recentPeriod(days, new Date()))}
+            >
+              {label}
+            </Button>
+          )
+        })}
+      </div>
+      <div className="grid grow basis-72 grid-cols-2 gap-2">
+        <PeriodDateField
+          id="period-from"
+          label="Начало периода"
+          value={period.from}
+          fallbackDate={period.to}
+          onChange={(from) => onChange({ ...period, from })}
+        />
+        <PeriodDateField
+          id="period-to"
+          label="Конец периода"
+          value={period.to}
+          fallbackDate={period.from}
+          onChange={(to) => onChange({ ...period, to })}
+        />
+      </div>
     </div>
   )
 }

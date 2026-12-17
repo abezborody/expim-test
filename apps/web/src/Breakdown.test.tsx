@@ -357,9 +357,8 @@ it('shows an empty breakdown for a period without sales while keeping available 
   renderApp()
 
   expect(await screen.findByText('За этот период продаж нет')).toBeTruthy()
-  expect(screen.getByText('В товаре на 07.12.2026')).toBeTruthy()
+  expect(screen.getByText('В товарах')).toBeTruthy()
   expect(screen.getByText('3 800 ₽')).toBeTruthy()
-  expect(screen.getByText('4 шт.')).toBeTruthy()
   const chart = screen.getByRole('region', { name: 'Диаграмма прибыли' })
   expect(within(chart).getByText('Нет данных за период')).toBeTruthy()
   const table = screen.getByRole('table')

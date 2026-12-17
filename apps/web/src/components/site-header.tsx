@@ -14,8 +14,8 @@ export function SiteHeader({ title, children }: { title: string; children?: Reac
             <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-4" />
           </>
         )}
-        <h1 className="text-base font-medium">{title}</h1>
-        <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
+        <h1 className="mr-auto text-base font-medium">{title}</h1>
+        {children}
       </div>
     </header>
   )

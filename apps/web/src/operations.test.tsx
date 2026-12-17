@@ -491,7 +491,7 @@ it('refreshes journal, inventory and cached sale details after a purchase', asyn
 
   await user.click(screen.getByRole('link', { name: 'Остатки' }))
   expect(await screen.findByText('1 шт.')).toBeTruthy()
-  await user.click(screen.getByRole('link', { name: 'Журнал' }))
+  await user.click(screen.getByRole('link', { name: 'Операции' }))
   await screen.findByRole('table')
   const operationsBeforePurchase = operationsCalls
   const inventoryBeforePurchase = inventoryCalls

@@ -129,49 +129,28 @@ function sortGroups(groups: BreakdownGroup[], sort: SortState): BreakdownGroup[]
     .map(({ group }) => group)
 }
 
+const summaryGrid = 'grid grid-cols-2 gap-3 @min-[900px]/main:grid-cols-5 md:gap-4'
+
 function SummaryCard({
   title,
   value,
-  details,
   onClick,
 }: {
   title: string
   value: string
-  details: string[]
   onClick?: () => void
 }) {
   const content = (
     <>
-      <div>
-        <div className="text-sm font-medium text-muted-foreground">{title}</div>
-      </div>
-      <div>
-        <div className="text-2xl font-semibold tabular-nums">{value}</div>
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-          {details.map((detail) => (
-            <span key={detail}>{detail}</span>
-          ))}
-        </div>
-      </div>
+      <div className="text-sm font-medium text-muted-foreground">{title}</div>
+      <div className="text-2xl font-semibold tabular-nums">{value}</div>
     </>
   )
 
   if (!onClick) {
     return (
-      <Card className="gap-3 py-4 md:py-5">
-        <CardHeader className="px-4 md:px-5">
-          <CardTitle className="text-sm font-medium text-muted-foreground">
-            {title}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 md:px-5">
-          <div className="text-2xl font-semibold tabular-nums">{value}</div>
-          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-            {details.map((detail) => (
-              <span key={detail}>{detail}</span>
-            ))}
-          </div>
-        </CardContent>
+      <Card role="group" aria-label={title} className="gap-3 px-4 py-4 md:px-5 md:py-5">
+        {content}
       </Card>
     )
   }
@@ -444,7 +423,7 @@ function BreakdownTable({
     <Card>
       <CardHeader>
         <h2 className="text-lg font-semibold">
-          {groupBy === 'product' ? 'Финансовый отчёт по товарам' : 'Финансовый отчёт по площадкам'}
+          {groupBy === 'product' ? 'Отчет по товарам' : 'Отчет по площадкам'}
         </h2>
         <CardDescription>Раскройте строку, чтобы посмотреть продажи.</CardDescription>
       </CardHeader>
@@ -557,7 +536,7 @@ function BreakdownTable({
                           <div className="flex flex-col gap-1 py-1">
                             <div className="grid grid-cols-[7rem_6rem_1fr_1fr_1fr] gap-2 px-2 text-xs font-medium text-muted-foreground">
                               <span>Дата</span>
-                              <span>Тип</span>
+                              <span>Операция</span>
                               <span className="text-right">Количество</span>
                               <span className="text-right">Цена</span>
                               <span>Площадка</span>
@@ -611,15 +590,14 @@ function LoadingOverview() {
       <p role="status" className="sr-only">
         Загрузка обзора…
       </p>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        {Array.from({ length: 4 }, (_, index) => (
+      <div className={summaryGrid}>
+        {Array.from({ length: 5 }, (_, index) => (
           <Card key={index} className="gap-3 py-4 md:py-5">
             <CardHeader className="px-4 md:px-5">
               <Skeleton className="h-4 w-24" />
             </CardHeader>
             <CardContent className="grid gap-2 px-4 md:px-5">
-              <Skeleton className="h-8 w-28" />
-              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-8 w-full max-w-28" />
             </CardContent>
           </Card>
         ))}
@@ -726,9 +704,6 @@ export function OverviewPage({
   }
 
   const data = summary.data
-  const stockTitle = period.to
-    ? `В товаре на ${formatDate(period.to)}`
-    : 'В товаре'
 
   const handleSort = (key: SortKey) => {
     setSort((current) =>
@@ -745,34 +720,28 @@ export function OverviewPage({
     <div className="flex flex-col gap-4 md:gap-6">
       <section
         aria-label="Показатели за период"
-        className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4"
+        className={summaryGrid}
       >
         <h2 className="col-span-full text-lg font-semibold">Показатели за период</h2>
         <SummaryCard
-          title="Прибыль"
-          value={formatMoney(data.profit)}
-          details={[
-            `Маржа ${formatPercent(data.margin_percent)}`,
-            `Себестоимость ${formatMoney(data.cost)}`,
-          ]}
-          onClick={() => onOpenMetric('profit')}
-        />
-        <SummaryCard
           title="Выручка"
           value={formatMoney(data.revenue)}
-          details={[`Продано ${formatQuantity(data.sold_quantity)}`]}
           onClick={() => onOpenMetric('revenue')}
         />
         <SummaryCard
           title="Расходы"
           value={formatMoney(data.expense_total)}
-          details={[`${formatPercent(data.expense_percent)} выручки`]}
           onClick={() => onOpenMetric('expense_total')}
         />
         <SummaryCard
-          title={stockTitle}
+          title="Прибыль"
+          value={formatMoney(data.profit)}
+          onClick={() => onOpenMetric('profit')}
+        />
+        <SummaryCard title="Маржинальность" value={formatPercent(data.margin_percent)} />
+        <SummaryCard
+          title="В товарах"
           value={formatMoney(data.stock_value)}
-          details={[formatQuantity(data.stock_quantity)]}
           onClick={onOpenInventory}
         />
       </section>

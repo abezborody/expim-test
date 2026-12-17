@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
-import { ListFilter } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter } from 'lucide-react'
 
 import { SalePanel } from '@/components/sale-panel'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -26,7 +33,6 @@ import {
   fetchProducts,
   type Operation,
   type Product,
-  type Sale,
 } from '@/lib/api'
 import {
   formatDate,
@@ -38,6 +44,7 @@ import {
   JOURNAL_METRIC_LABELS,
   type JournalMetric,
 } from '@/lib/journal-view'
+import { cn } from '@/lib/utils'
 import type { Period } from '@/lib/period'
 
 const queryOptions = {
@@ -49,6 +56,104 @@ const queryOptions = {
 
 function productLabel(product: Product | undefined, productId: number) {
   return product ? product.name : `Товар #${productId}`
+}
+
+const columns = [
+  ['date', 'Дата', 'дате'],
+  ['kind', 'Тип', 'типу'],
+  ['product', 'Товар', 'товару'],
+  ['quantity', 'Количество', 'количеству'],
+  ['price', 'Цена', 'цене'],
+  ['marketplace', 'Площадка', 'площадке'],
+] as const
+
+type Column = (typeof columns)[number][0]
+type Sort = { column: Column; ascending: boolean }
+const defaultSort: Sort = { column: 'date', ascending: true }
+const allFilters = { kind: 'all', product: 'all', marketplace: 'all' }
+const collator = new Intl.Collator('ru', { numeric: true })
+
+function sortValue(operation: Operation, column: Column, products: Map<number, Product>) {
+  switch (column) {
+    case 'price':
+      return operation.kind === 'sale' ? operation.unit_price : operation.unit_cost
+    case 'marketplace':
+      return operation.kind === 'sale' ? formatMarketplace(operation.marketplace) : null
+    case 'product':
+      return productLabel(products.get(operation.product_id), operation.product_id)
+    case 'kind':
+      return operation.kind === 'sale' ? 'Продажа' : 'Поступление'
+    default:
+      return operation[column]
+  }
+}
+
+function JournalFilter({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+}: {
+  label: string
+  value: string
+  options: [string, string][]
+  onChange: (value: string) => void
+  disabled?: boolean
+}) {
+  return (
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger aria-label={label} size="sm" className="w-full min-w-0 sm:w-44">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map(([id, name]) => (
+          <SelectItem key={id} value={id}>{name}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+function JournalHeader({
+  sort,
+  onSort,
+}: {
+  sort: Sort
+  onSort: (sort: Sort) => void
+}) {
+  return (
+    <TableHeader>
+      <TableRow>
+        {columns.map(([column, label, field]) => {
+          const active = sort.column === column
+          const numeric = column === 'quantity' || column === 'price'
+          const Icon = !active ? ArrowUpDown : sort.ascending ? ArrowUp : ArrowDown
+          return (
+            <TableHead
+              key={column}
+              className={cn(numeric && 'text-right')}
+              aria-sort={!active ? 'none' : sort.ascending ? 'ascending' : 'descending'}
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-mx-2 px-2"
+                aria-label={`Сортировать по ${field}`}
+                onClick={() => onSort({
+                  column,
+                  ascending: active ? !sort.ascending : !numeric,
+                })}
+              >
+                {label}
+                <Icon aria-hidden="true" className={cn('size-4', !active && 'text-muted-foreground')} />
+              </Button>
+            </TableHead>
+          )
+        })}
+      </TableRow>
+    </TableHeader>
+  )
 }
 
 function OperationRow({
@@ -142,6 +247,8 @@ export function JournalPage({
   period: Period
   metric: JournalMetric | null
 }) {
+  const [filters, setFilters] = useState(allFilters)
+  const [sort, setSort] = useState(defaultSort)
   const [selectedSaleId, setSelectedSaleId] = useState<number | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
   const returnFocusRef = useRef<HTMLElement | null>(null)
@@ -197,13 +304,29 @@ export function JournalPage({
     )
   }
 
-  const allItems = operations.data ?? []
-  const items = metric
-    ? allItems.filter((operation): operation is Sale => operation.kind === 'sale')
+  const allItems = operations.data
+  const periodItems = salesOnly
+    ? allItems.filter((operation) => operation.kind === 'sale')
     : allItems
-  const productsById = new Map(
-    (products.data ?? []).map((product) => [product.id, product]),
+  const productsById = new Map(products.data.map((product) => [product.id, product]))
+  const isDefaultView =
+    Object.values(filters).every((value) => value === 'all') &&
+    sort.column === defaultSort.column && sort.ascending === defaultSort.ascending
+  const items = periodItems.filter((operation) =>
+    (filters.kind === 'all' || filters.kind === operation.kind) &&
+    (filters.product === 'all' || filters.product === String(operation.product_id)) &&
+    (filters.marketplace === 'all' ||
+      (operation.kind === 'sale' && filters.marketplace === operation.marketplace)),
   )
+  items.sort((left, right) => {
+    const a = sortValue(left, sort.column, productsById)
+    const b = sortValue(right, sort.column, productsById)
+    if (a === null || b === null) return Number(a === null) - Number(b === null)
+    const order = typeof a === 'number' && typeof b === 'number'
+      ? a - b
+      : collator.compare(String(a), String(b))
+    return sort.ascending ? order : -order
+  })
 
   return (
     <>
@@ -215,7 +338,6 @@ export function JournalPage({
           >
             {metric ? `Продажи · ${metricLabel}` : 'Операции за период'}
           </h2>
-          {!metric && <CardDescription>Поступления и продажи по датам</CardDescription>}
         </CardHeader>
         <CardContent className="grid gap-4">
           {metric && (
@@ -223,7 +345,7 @@ export function JournalPage({
               <div className="grid gap-1">
                 <p className="flex items-center gap-2 font-medium">
                   <ListFilter aria-hidden="true" className="size-4 shrink-0" />
-                  Только продажи · {items.length} из {allItems.length} операций
+                  Только продажи · {periodItems.length} из {allItems.length} операций
                 </p>
                 {items.length > 0 && (
                   <p className="text-muted-foreground">
@@ -236,24 +358,63 @@ export function JournalPage({
               </Button>
             </div>
           )}
+          {periodItems.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {!salesOnly && (
+                <JournalFilter
+                  label="Тип операции"
+                  value={filters.kind}
+                  options={[
+                    ['all', 'Все операции'],
+                    ['purchase', 'Поступления'],
+                    ['sale', 'Продажи'],
+                  ]}
+                  onChange={(kind) => setFilters({
+                    ...filters, kind,
+                    marketplace: kind === 'purchase' ? 'all' : filters.marketplace,
+                  })}
+                />
+              )}
+              <JournalFilter
+                label="Товар"
+                value={filters.product}
+                options={[
+                  ['all', 'Все товары'],
+                  ...products.data.map((product): [string, string] => [String(product.id), product.name]),
+                ]}
+                onChange={(product) => setFilters({ ...filters, product })}
+              />
+              <JournalFilter
+                label="Площадка"
+                value={filters.marketplace}
+                disabled={filters.kind === 'purchase'}
+                options={[['all', 'Все площадки'], ['ozon', 'Ozon'], ['wb', 'WB']]}
+                onChange={(marketplace) => setFilters({ ...filters, marketplace })}
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={isDefaultView}
+                onClick={() => {
+                  setFilters(allFilters)
+                  setSort(defaultSort)
+                }}
+              >
+                Сбросить
+              </Button>
+            </div>
+          )}
           {items.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              {salesOnly
-                ? 'За этот период продаж нет'
-                : 'За этот период операций нет'}
+              {periodItems.length > 0
+                ? 'Нет операций по выбранным фильтрам'
+                : salesOnly
+                  ? 'За этот период продаж нет'
+                  : 'За этот период операций нет'}
             </p>
           ) : (
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Дата</TableHead>
-                  <TableHead>Тип</TableHead>
-                  <TableHead>Товар</TableHead>
-                  <TableHead className="text-right">Количество</TableHead>
-                  <TableHead className="text-right">Цена</TableHead>
-                  <TableHead>Площадка</TableHead>
-                </TableRow>
-              </TableHeader>
+              <JournalHeader sort={sort} onSort={setSort} />
               <TableBody>
                 {items.map((operation) => (
                   <OperationRow

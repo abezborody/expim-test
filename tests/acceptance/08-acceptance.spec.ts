@@ -100,13 +100,9 @@ test('retries failed overview reads and shows data changed while offline', async
     const summary = page.getByRole('region', { name: 'Показатели за период' })
     await expect(summary.getByText('2 110 ₽', { exact: true })).toBeVisible()
     await expect(
-      summary.getByText('Себестоимость 3 500 ₽', { exact: true }),
-    ).toBeVisible()
-    await expect(
-      page.getByText('В товаре на 07.12.2026', { exact: true }),
+      page.getByText('В товарах', { exact: true }),
     ).toBeVisible()
     await expect(summary.getByText('3 800 ₽', { exact: true })).toBeVisible()
-    await expect(summary.getByText('5 шт.', { exact: true })).toBeVisible()
     expect(summaryCalls.length).toBeGreaterThan(callsBeforeRetry)
     expect(breakdownCalls.length).toBeGreaterThan(breakdownBeforeRetry)
 

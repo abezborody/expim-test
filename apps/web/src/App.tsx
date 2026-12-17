@@ -126,7 +126,7 @@ export function App() {
             {route === 'inventory' ? (
               <InventoryPage period={period} />
             ) : route === 'journal' ? (
-              <JournalPage period={period} metric={journalMetric} />
+              <JournalPage key={journalMetric ?? 'all'} period={period} metric={journalMetric} />
             ) : (
               <OverviewPage
                 period={period}

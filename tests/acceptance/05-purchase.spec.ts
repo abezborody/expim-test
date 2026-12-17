@@ -414,15 +414,11 @@ test('backdated purchase refreshes cached sale, overview, inventory and journal 
 
     await navigateTo(page, '#overview', 'Финансовый обзор')
     await expect(metrics.getByText('2 110 ₽', { exact: true })).toBeVisible()
-    await expect(page.getByText('Маржа 30,58%', { exact: true })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Маржинальность' }).getByText('30,58%', { exact: true })).toBeVisible()
     await expect(
-      page.getByText('Себестоимость 3 500 ₽', { exact: true }),
-    ).toBeVisible()
-    await expect(
-      page.getByText('В товаре на 07.12.2026', { exact: true }),
+      page.getByText('В товарах', { exact: true }),
     ).toBeVisible()
     await expect(metrics.getByText('3 800 ₽', { exact: true })).toBeVisible()
-    await expect(metrics.getByText('5 шт.', { exact: true })).toBeVisible()
 
     overviewTable = page.getByRole('table')
     const updatedProductA = overviewTable

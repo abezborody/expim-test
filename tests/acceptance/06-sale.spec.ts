@@ -285,7 +285,7 @@ test('creates a zero-revenue sale and updates overview, stock, journal and sale 
     await to.fill('2026-12-08')
     await from.fill('2026-12-08')
     await expect(
-      page.getByText('В товаре на 08.12.2026', { exact: true }),
+      page.getByText('В товарах', { exact: true }),
     ).toBeVisible()
 
     const summary = page.getByRole('region', {
@@ -295,21 +295,11 @@ test('creates a zero-revenue sale and updates overview, stock, journal and sale 
       summary.getByText('−600 ₽', { exact: true }),
     ).toBeVisible()
     await expect(
-      summary.getByText('Маржа —', { exact: true }),
-    ).toBeVisible()
-    await expect(
-      summary.getByText('Себестоимость 600 ₽', { exact: true }),
-    ).toBeVisible()
-    await expect(
-      summary.getByText('Продано 1 шт.', { exact: true }),
-    ).toBeVisible()
-    await expect(
-      summary.getByText('— выручки', { exact: true }),
+      summary.getByRole('group', { name: 'Маржинальность' }).getByText('—', { exact: true }),
     ).toBeVisible()
     await expect(
       summary.getByText('2 200 ₽', { exact: true }),
     ).toBeVisible()
-    await expect(summary.getByText('3 шт.', { exact: true })).toBeVisible()
 
     const productRow = page.getByRole('row').filter({
       has: page.getByRole('button', {
@@ -334,7 +324,7 @@ test('creates a zero-revenue sale and updates overview, stock, journal and sale 
     await expect(rowB).toContainText('2 шт.')
     await expect(rowB).toContainText('1 200 ₽')
 
-    await navigateByKeyboard(page, 'Журнал')
+    await navigateByKeyboard(page, 'Операции')
     await expect(
       page.getByRole('heading', { name: 'Журнал', exact: true }),
     ).toBeVisible()

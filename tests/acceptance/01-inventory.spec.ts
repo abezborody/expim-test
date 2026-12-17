@@ -204,7 +204,7 @@ test('navigation works from the keyboard and the desktop logo stays in place', a
     await expect(dialog).toBeHidden()
     await expect(addOperation).toBeFocused()
     await expect(navigation.getByRole('link', { name: 'Остатки' })).toHaveAttribute('aria-current', 'page')
-    const journal = navigation.getByRole('link', { name: 'Журнал' })
+    const journal = navigation.getByRole('link', { name: 'Операции' })
     await journal.focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Журнал', exact: true })).toBeVisible()

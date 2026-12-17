@@ -312,7 +312,7 @@ it('opens inventory from the stock indicator with expandable batches and preserv
   const updatedSummary = await screen.findByRole('region', { name: 'Показатели за период' })
   await within(updatedSummary).findByText('1 610 ₽')
 
-  await user.click(within(updatedSummary).getByRole('button', { name: /В товаре/ }))
+  await user.click(within(updatedSummary).getByRole('button', { name: /В товарах/ }))
 
   expect(await screen.findByRole('heading', { name: 'Остатки' })).toBeTruthy()
   expect(screen.getByLabelText('Начало периода')).toHaveProperty('value', '2026-12-03')
@@ -349,7 +349,7 @@ it('shows the chosen label for revenue and expenses and returns to the full jour
   let table = await screen.findByRole('table')
   expect(within(table).queryByText('Поступление')).toBeNull()
 
-  await user.click(screen.getByRole('link', { name: 'Журнал' }))
+  await user.click(screen.getByRole('link', { name: 'Операции' }))
   expect(await screen.findByRole('heading', { name: 'Журнал' })).toBeTruthy()
   table = await screen.findByRole('table')
   expect(within(table).getAllByText('Поступление').length).toBeGreaterThan(0)

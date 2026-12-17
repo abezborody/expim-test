@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { RotateCcw } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -47,8 +48,14 @@ export function DemoReset({ onReset }: { onReset: () => void }) {
   return (
     <Dialog open={confirmOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
-          Сбросить демо
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label="Сбросить демо"
+          title="Сбросить демо"
+        >
+          <RotateCcw aria-hidden="true" />
         </Button>
       </DialogTrigger>
       <DialogContent>

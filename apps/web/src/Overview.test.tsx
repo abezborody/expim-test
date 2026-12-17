@@ -87,15 +87,11 @@ it('opens the overview for the default period and renders server metrics and exp
   expect(await screen.findByRole('heading', { name: 'Финансовый обзор' })).toBeTruthy()
   const summaryPanel = await findSummaryRegion()
   expect(await within(summaryPanel).findByText('1 610 ₽')).toBeTruthy()
-  expect(within(summaryPanel).getByText('Маржа 23,33%')).toBeTruthy()
-  expect(within(summaryPanel).getByText('Себестоимость 4 000 ₽')).toBeTruthy()
+  expect(within(within(summaryPanel).getByRole('group', { name: 'Маржинальность' })).getByText('23,33%')).toBeTruthy()
   expect(within(summaryPanel).getByText('6 900 ₽')).toBeTruthy()
-  expect(within(summaryPanel).getByText('Продано 5 шт.')).toBeTruthy()
   expect(within(summaryPanel).getByText('1 290 ₽')).toBeTruthy()
-  expect(within(summaryPanel).getByText('18,70% выручки')).toBeTruthy()
-  expect(within(summaryPanel).getByText('В товаре на 07.12.2026')).toBeTruthy()
+  expect(within(summaryPanel).getByText('В товарах')).toBeTruthy()
   expect(within(summaryPanel).getByText('2 800 ₽')).toBeTruthy()
-  expect(within(summaryPanel).getByText('4 шт.')).toBeTruthy()
   expect(screen.getAllByText('Комиссия').length).toBeGreaterThan(0)
   expect(screen.getAllByText('690 ₽').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Логистика').length).toBeGreaterThan(0)
@@ -142,7 +138,7 @@ it('syncs the shared period across overview and inventory and sends only date_to
       '?date_from=2026-12-03&date_to=2026-12-06',
     ]),
   )
-  expect(await screen.findByText('В товаре на 06.12.2026')).toBeTruthy()
+  expect(await screen.findByText('В товарах')).toBeTruthy()
 
   await user.click(screen.getByRole('link', { name: 'Остатки' }))
 
@@ -223,10 +219,8 @@ it('shows zero sales with dashed percentages and keeps available stock', async (
   renderApp()
 
   expect(await screen.findByText('За этот период продаж нет')).toBeTruthy()
-  expect(screen.getByText('Маржа —')).toBeTruthy()
-  expect(screen.getByText('— выручки')).toBeTruthy()
+  expect(within(screen.getByRole('group', { name: 'Маржинальность' })).getByText('—')).toBeTruthy()
   expect(screen.getByText('3 800 ₽')).toBeTruthy()
-  expect(screen.getByText('4 шт.')).toBeTruthy()
   expect(screen.getAllByText('0 ₽').length).toBeGreaterThanOrEqual(3)
   expect(screen.getAllByText('Комиссия').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Логистика').length).toBeGreaterThan(0)
@@ -256,9 +250,7 @@ it('shows negative profit and keeps undefined percentages dashed when revenue is
 
   const summary = await findSummaryRegion()
   expect(within(summary).getByText('−100 ₽')).toBeTruthy()
-  expect(within(summary).getByText('Маржа —')).toBeTruthy()
-  expect(within(summary).getByText('— выручки')).toBeTruthy()
-  expect(within(summary).getByText('Себестоимость 100 ₽')).toBeTruthy()
+  expect(within(within(summary).getByRole('group', { name: 'Маржинальность' })).getByText('—')).toBeTruthy()
   expect(screen.queryByText('За этот период продаж нет')).toBeNull()
 })
 

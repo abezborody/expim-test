@@ -20,7 +20,7 @@ const navMain = [
     icon: IconLayoutDashboard,
   },
   {
-    title: 'Журнал',
+    title: 'Операции',
     url: '#journal',
     icon: IconListDetails,
   },
