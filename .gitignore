@@ -13,4 +13,12 @@ __pycache__/
 !.env.example
 .DS_Store
 
-.docs/
+.docs
+
+# Test artifacts
+.coverage
+.coverage.*
+coverage/
+.hypothesis/
+playwright-report/
+test-results/

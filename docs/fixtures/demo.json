@@ -1,0 +1,28 @@
+{
+  "products": [
+    {"id": 1, "sku": "PRODUCT-A", "name": "Товар А", "marketplaces": ["ozon", "wb"]},
+    {"id": 2, "sku": "PRODUCT-B", "name": "Товар Б", "marketplaces": ["ozon", "wb"]}
+  ],
+  "purchases": [
+    {"date": "2026-12-01", "product_id": 1, "quantity": 1, "unit_cost": 80000},
+    {"date": "2026-12-03", "product_id": 1, "quantity": 3, "unit_cost": 100000},
+    {"date": "2026-12-04", "product_id": 2, "quantity": 5, "unit_cost": 60000}
+  ],
+  "sales": [
+    {
+      "date": "2026-12-05", "product_id": 1, "marketplace": "ozon",
+      "quantity": 2, "unit_price": 150000,
+      "expenses": {"commission": 30000, "logistics": 10000, "advertising": 15000}
+    },
+    {
+      "date": "2026-12-06", "product_id": 1, "marketplace": "wb",
+      "quantity": 1, "unit_price": 150000,
+      "expenses": {"commission": 15000, "logistics": 5000, "advertising": 10000}
+    },
+    {
+      "date": "2026-12-07", "product_id": 2, "marketplace": "ozon",
+      "quantity": 2, "unit_price": 120000,
+      "expenses": {"commission": 24000, "logistics": 12000, "advertising": 8000}
+    }
+  ]
+}

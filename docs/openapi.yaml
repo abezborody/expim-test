@@ -3,16 +3,26 @@ info:
   title: EXPIM
   version: 0.1.0
   description: |
-    Целевой контракт прототипа. Реализован только GET /health.
+    Контракт прототипа. Все десять операций реализованы и помечены x-implemented: true:
+    GET /health, GET /products, GET /inventory, GET /analytics/summary,
+    GET /analytics/breakdown, GET /operations, GET /sales/{id}, POST /purchases,
+    POST /sales и POST /demo/reset.
     Все денежные поля — целые копейки, проценты — десятичные строки с двумя знаками.
     Даты включительны. Без границ берётся вся история. Остатки считаются на конец периода.
     Списание FIFO охватывает всю историю до фильтрации.
+    Даты принимаются строго в формате YYYY-MM-DD, без времени и числовых форм.
+    Идентификаторы, количества, цены и расходы — целые числа в пределах
+    JavaScript-safe диапазона 0..9007199254740991 (для Id и Quantity от 1).
+    Запись также проверяет накопленные закупки, выручку, расходы, количества и
+    совместный убыток (себестоимость плюс расходы); превышение возвращает 422
+    по соответствующему полю и не сохраняет изменения.
 servers:
   - url: /api
 paths:
   /health:
     get:
       operationId: health
+      x-implemented: true
       summary: Проверить доступность API
       responses:
         '200':
@@ -27,6 +37,7 @@ paths:
   /products:
     get:
       operationId: listProducts
+      x-implemented: true
       summary: Получить товары с доступными площадками
       responses:
         '200':
@@ -48,6 +59,7 @@ paths:
   /analytics/summary:
     get:
       operationId: getSummary
+      x-implemented: true
       summary: Получить показатели за период и склад на конец периода
       parameters:
         - {$ref: '#/components/parameters/From'}
@@ -81,6 +93,7 @@ paths:
   /analytics/breakdown:
     get:
       operationId: getBreakdown
+      x-implemented: true
       summary: Получить показатели и ссылки на продажи по группам
       parameters:
         - {$ref: '#/components/parameters/From'}
@@ -107,6 +120,7 @@ paths:
   /inventory:
     get:
       operationId: getInventory
+      x-implemented: true
       summary: Получить остатки по товарам и партиям
       parameters:
         - {$ref: '#/components/parameters/To'}
@@ -132,6 +146,7 @@ paths:
   /operations:
     get:
       operationId: listOperations
+      x-implemented: true
       summary: Получить журнал в хронологическом порядке
       parameters:
         - {$ref: '#/components/parameters/From'}
@@ -151,6 +166,7 @@ paths:
   /sales/{id}:
     get:
       operationId: getSale
+      x-implemented: true
       summary: Объяснить расчёт прибыли по продаже
       parameters:
         - name: id
@@ -168,6 +184,7 @@ paths:
   /purchases:
     post:
       operationId: addPurchase
+      x-implemented: true
       summary: Записать поступление и пересчитать FIFO товара
       requestBody:
         required: true
@@ -186,6 +203,7 @@ paths:
   /sales:
     post:
       operationId: addSale
+      x-implemented: true
       summary: Записать продажу с проверкой последующих списаний
       requestBody:
         required: true
@@ -220,7 +238,7 @@ paths:
                   available: {type: integer, minimum: 0}
                   requested: {$ref: '#/components/schemas/Quantity'}
               example:
-                detail: Недостаточно товара А на 07.12. Доступно 1 шт., запрошено 3 шт.
+                detail: Недостаточно товара Товар А на 07.12. Доступно 1 шт., запрошено 3 шт.
                 product_id: 1
                 date: '2026-12-07'
                 available: 1
@@ -229,6 +247,7 @@ paths:
   /demo/reset:
     post:
       operationId: resetDemo
+      x-implemented: true
       summary: Атомарно заменить локальные данные демонстрационным набором из SPEC
       responses:
         '204': {description: Данные восстановлены}
@@ -237,14 +256,16 @@ components:
     From:
       name: date_from
       in: query
+      description: Дата включительно строго в формате YYYY-MM-DD
       schema: {type: string, format: date}
     To:
       name: date_to
       in: query
+      description: Дата включительно строго в формате YYYY-MM-DD
       schema: {type: string, format: date}
   responses:
     Invalid:
-      description: Ошибка поля или неверный период
+      description: Ошибка поля, неверный период или превышение безопасного предела целых чисел
       content:
         application/json:
           schema:
@@ -270,9 +291,13 @@ components:
             properties:
               detail: {type: string}
   schemas:
-    Id: {type: integer, minimum: 1}
-    Quantity: {type: integer, minimum: 1}
-    Money: {type: integer, minimum: 0, description: Копейки}
+    Id: {type: integer, minimum: 1, maximum: 9007199254740991}
+    Quantity: {type: integer, minimum: 1, maximum: 9007199254740991}
+    Money:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740991
+      description: Копейки, не больше JavaScript-safe предела 2^53 − 1
     Market: {type: string, enum: [ozon, wb]}
     Percent:
       type: [string, 'null']
@@ -298,7 +323,11 @@ components:
         cost: {$ref: '#/components/schemas/Money'}
         expenses: {$ref: '#/components/schemas/Expenses'}
         expense_total: {$ref: '#/components/schemas/Money'}
-        profit: {type: integer, description: Прибыль в копейках с учётом убытка}
+        profit:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: Прибыль в копейках с учётом убытка в JavaScript-safe диапазоне
         margin_percent: {$ref: '#/components/schemas/Percent'}
     BatchLine:
       type: object
