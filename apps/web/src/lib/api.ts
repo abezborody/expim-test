@@ -45,6 +45,15 @@ export interface Summary extends Metrics {
   stock_value: number
 }
 
+export type GroupBy = 'product' | 'marketplace'
+
+export interface BreakdownGroup {
+  key: number | Marketplace
+  name: string
+  metrics: Metrics
+  sale_ids: number[]
+}
+
 export class ApiError extends Error {
   status: number
   body: unknown
@@ -137,6 +146,21 @@ function isSummary(value: unknown): value is Summary {
 
 function isMarketplace(value: unknown): value is Marketplace {
   return value === 'ozon' || value === 'wb'
+}
+
+function isBreakdownGroup(value: unknown): value is BreakdownGroup {
+  if (!isRecord(value)) return false
+  const key = value.key
+  const hasValidKey =
+    isInteger(key) && key >= 1 ? true : isMarketplace(key)
+  return (
+    hasValidKey &&
+    typeof value.name === 'string' &&
+    isMetrics(value.metrics) &&
+    Array.isArray(value.sale_ids) &&
+    value.sale_ids.every((id) => isInteger(id) && id >= 1) &&
+    new Set(value.sale_ids).size === value.sale_ids.length
+  )
 }
 
 function isProduct(value: unknown): value is Product {
@@ -249,6 +273,10 @@ function isOperationList(value: unknown): value is Operation[] {
   return Array.isArray(value) && value.every(isOperation)
 }
 
+function isBreakdownList(value: unknown): value is BreakdownGroup[] {
+  return Array.isArray(value) && value.every(isBreakdownGroup)
+}
+
 function buildQuery(params: Record<string, string | undefined>): string {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
@@ -285,6 +313,19 @@ export function fetchSummary(
     options,
     isSummary,
   )
+}
+
+export function fetchBreakdown(
+  period: { from: string; to: string },
+  groupBy: GroupBy,
+  options: { signal: AbortSignal },
+) {
+  const query = buildQuery({
+    date_from: period.from,
+    date_to: period.to,
+    group_by: groupBy,
+  })
+  return getJson(`/api/analytics/breakdown${query}`, options, isBreakdownList)
 }
 
 export function fetchOperations(

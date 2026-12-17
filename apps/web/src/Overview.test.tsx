@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
@@ -19,6 +19,41 @@ const summary = {
   stock_value: 280000,
 }
 
+const breakdown = [
+  {
+    key: 1,
+    name: 'Товар А',
+    metrics: {
+      sold_quantity: 3,
+      revenue: 450000,
+      cost: 280000,
+      expenses: { commission: 45000, logistics: 15000, advertising: 25000 },
+      expense_total: 85000,
+      profit: 85000,
+      margin_percent: '18.89',
+    },
+    sale_ids: [1, 2],
+  },
+  {
+    key: 2,
+    name: 'Товар Б',
+    metrics: {
+      sold_quantity: 2,
+      revenue: 240000,
+      cost: 120000,
+      expenses: { commission: 24000, logistics: 12000, advertising: 8000 },
+      expense_total: 44000,
+      profit: 76000,
+      margin_percent: '31.67',
+    },
+    sale_ids: [3],
+  },
+]
+
+function findSummaryRegion() {
+  return screen.findByRole('region', { name: 'Показатели за период' })
+}
+
 function renderApp() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -33,6 +68,9 @@ function renderApp() {
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/')
+  server.use(
+    http.get('/api/analytics/breakdown', () => HttpResponse.json(breakdown)),
+  )
 })
 
 it('opens the overview for the default period and renders server metrics and expense categories', async () => {
@@ -47,16 +85,17 @@ it('opens the overview for the default period and renders server metrics and exp
   renderApp()
 
   expect(await screen.findByRole('heading', { name: 'Финансовый обзор' })).toBeTruthy()
-  expect(await screen.findByText('1 610 ₽')).toBeTruthy()
-  expect(screen.getByText('Маржа 23,33%')).toBeTruthy()
-  expect(screen.getByText('Себестоимость 4 000 ₽')).toBeTruthy()
-  expect(screen.getByText('6 900 ₽')).toBeTruthy()
-  expect(screen.getByText('Продано 5 шт.')).toBeTruthy()
-  expect(screen.getByText('1 290 ₽')).toBeTruthy()
-  expect(screen.getByText('18,70% выручки')).toBeTruthy()
-  expect(screen.getByText('В товаре на 07.12.2026')).toBeTruthy()
-  expect(screen.getByText('2 800 ₽')).toBeTruthy()
-  expect(screen.getByText('4 шт.')).toBeTruthy()
+  const summaryPanel = await findSummaryRegion()
+  expect(await within(summaryPanel).findByText('1 610 ₽')).toBeTruthy()
+  expect(within(summaryPanel).getByText('Маржа 23,33%')).toBeTruthy()
+  expect(within(summaryPanel).getByText('Себестоимость 4 000 ₽')).toBeTruthy()
+  expect(within(summaryPanel).getByText('6 900 ₽')).toBeTruthy()
+  expect(within(summaryPanel).getByText('Продано 5 шт.')).toBeTruthy()
+  expect(within(summaryPanel).getByText('1 290 ₽')).toBeTruthy()
+  expect(within(summaryPanel).getByText('18,70% выручки')).toBeTruthy()
+  expect(within(summaryPanel).getByText('В товаре на 07.12.2026')).toBeTruthy()
+  expect(within(summaryPanel).getByText('2 800 ₽')).toBeTruthy()
+  expect(within(summaryPanel).getByText('4 шт.')).toBeTruthy()
   expect(screen.getAllByText('Комиссия').length).toBeGreaterThan(0)
   expect(screen.getAllByText('690 ₽').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Логистика').length).toBeGreaterThan(0)
@@ -87,7 +126,7 @@ it('syncs the shared period across overview and inventory and sends only date_to
   )
 
   renderApp()
-  expect(await screen.findByText('1 610 ₽')).toBeTruthy()
+  expect(await within(await findSummaryRegion()).findByText('1 610 ₽')).toBeTruthy()
 
   fireEvent.change(screen.getByLabelText('Начало периода'), {
     target: { value: '2026-12-03' },
@@ -130,7 +169,7 @@ it('omits empty date bounds for summary and inventory requests', async () => {
   )
 
   renderApp()
-  expect(await screen.findByText('1 610 ₽')).toBeTruthy()
+  expect(await within(await findSummaryRegion()).findByText('1 610 ₽')).toBeTruthy()
 
   fireEvent.change(screen.getByLabelText('Начало периода'), {
     target: { value: '' },
@@ -159,7 +198,7 @@ it('shows loading placeholders while the overview is pending', async () => {
 
   expect(screen.getByRole('heading', { name: 'Финансовый обзор' })).toBeTruthy()
   expect(screen.getByRole('status').textContent).toContain('Загрузка обзора')
-  expect(await screen.findByText('1 610 ₽')).toBeTruthy()
+  expect((await screen.findAllByText('1 610 ₽')).length).toBeGreaterThan(0)
 })
 
 it('shows zero sales with dashed percentages and keeps available stock', async () => {
@@ -178,6 +217,7 @@ it('shows zero sales with dashed percentages and keeps available stock', async (
         stock_value: 380000,
       }),
     ),
+    http.get('/api/analytics/breakdown', () => HttpResponse.json([])),
   )
 
   renderApp()
@@ -209,14 +249,16 @@ it('shows negative profit and keeps undefined percentages dashed when revenue is
         stock_value: 300000,
       }),
     ),
+    http.get('/api/analytics/breakdown', () => HttpResponse.json([])),
   )
 
   renderApp()
 
-  expect(await screen.findByText('−100 ₽')).toBeTruthy()
-  expect(screen.getByText('Маржа —')).toBeTruthy()
-  expect(screen.getByText('— выручки')).toBeTruthy()
-  expect(screen.getByText('Себестоимость 100 ₽')).toBeTruthy()
+  const summary = await findSummaryRegion()
+  expect(within(summary).getByText('−100 ₽')).toBeTruthy()
+  expect(within(summary).getByText('Маржа —')).toBeTruthy()
+  expect(within(summary).getByText('— выручки')).toBeTruthy()
+  expect(within(summary).getByText('Себестоимость 100 ₽')).toBeTruthy()
   expect(screen.queryByText('За этот период продаж нет')).toBeNull()
 })
 
@@ -238,7 +280,7 @@ it('recovers from an overview read failure with keyboard retry', async () => {
   retry.focus()
   await user.keyboard('{Enter}')
 
-  expect(await screen.findByText('1 610 ₽')).toBeTruthy()
+  expect((await screen.findAllByText('1 610 ₽')).length).toBeGreaterThan(0)
   expect(calls).toBe(2)
 })
 
@@ -258,7 +300,7 @@ it('treats an invalid overview payload as an error that can be retried', async (
 
   expect(await screen.findByText('Не удалось загрузить обзор')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: 'Повторить' }))
-  expect(await screen.findByText('1 610 ₽')).toBeTruthy()
+  expect((await screen.findAllByText('1 610 ₽')).length).toBeGreaterThan(0)
 })
 
 it('shows an error state when the API rejects a reversed period', async () => {
@@ -278,7 +320,7 @@ it('shows an error state when the API rejects a reversed period', async () => {
   )
 
   renderApp()
-  expect(await screen.findByText('1 610 ₽')).toBeTruthy()
+  expect(await within(await findSummaryRegion()).findByText('1 610 ₽')).toBeTruthy()
 
   fireEvent.change(screen.getByLabelText('Начало периода'), {
     target: { value: '2026-12-10' },

@@ -1,5 +1,16 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from 'recharts'
+import { ArrowDown, ArrowUp } from 'lucide-react'
+import {
+  Bar,
+  BarChart,
+  Cell,
+  LabelList,
+  ReferenceLine,
+  XAxis,
+  YAxis,
+  type LabelProps,
+} from 'recharts'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -16,7 +27,23 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
-import { fetchSummary, type Summary } from '@/lib/api'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import {
+  fetchBreakdown,
+  fetchSummary,
+  type BreakdownGroup,
+  type GroupBy,
+  type Summary,
+} from '@/lib/api'
 import { formatDate, formatMoney, formatPercent, formatQuantity } from '@/lib/format'
 import type { Period } from '@/lib/period'
 
@@ -38,6 +65,65 @@ const expenseChartConfig = {
   logistics: { label: expenseLabels.logistics, color: 'var(--primary)' },
   advertising: { label: expenseLabels.advertising, color: 'var(--primary)' },
 } satisfies ChartConfig
+
+const profitChartConfig = {
+  profit: { label: 'Прибыль', color: 'var(--primary)' },
+} satisfies ChartConfig
+
+type SortKey = 'profit' | 'expense_total' | 'margin_percent'
+type SortDirection = 'asc' | 'desc'
+
+interface SortState {
+  key: SortKey
+  direction: SortDirection
+}
+
+const DEFAULT_SORT: SortState = { key: 'profit', direction: 'desc' }
+
+const sortLabels: Record<SortKey, string> = {
+  profit: 'прибыль',
+  expense_total: 'расходы',
+  margin_percent: 'маржа',
+}
+
+const sortColumnLabels: Record<SortKey, string> = {
+  profit: 'прибыли',
+  expense_total: 'расходам',
+  margin_percent: 'марже',
+}
+
+const directionLabels: Record<SortDirection, string> = {
+  asc: 'по возрастанию',
+  desc: 'по убыванию',
+}
+
+function compareValues(left: number, right: number): number {
+  return left < right ? -1 : left > right ? 1 : 0
+}
+
+function sortGroups(groups: BreakdownGroup[], sort: SortState): BreakdownGroup[] {
+  return groups
+    .map((group, index) => ({ group, index }))
+    .sort((left, right) => {
+      let result: number
+      if (sort.key === 'margin_percent') {
+        const leftMargin = left.group.metrics.margin_percent
+        const rightMargin = right.group.metrics.margin_percent
+        if (leftMargin === null && rightMargin === null) return left.index - right.index
+        if (leftMargin === null) return 1
+        if (rightMargin === null) return -1
+        result = compareValues(Number(leftMargin), Number(rightMargin))
+      } else {
+        result = compareValues(
+          left.group.metrics[sort.key],
+          right.group.metrics[sort.key],
+        )
+      }
+      if (result === 0) return left.index - right.index
+      return sort.direction === 'desc' ? -result : result
+    })
+    .map(({ group }) => group)
+}
 
 function SummaryCard({
   title,
@@ -143,6 +229,251 @@ function ExpenseChart({ summary }: { summary: Summary }) {
   )
 }
 
+function ProfitBarLabel(props: LabelProps) {
+  const value = Number(props.value)
+  if (!Number.isFinite(value)) return null
+  const x = Number(props.x ?? 0)
+  const y = Number(props.y ?? 0)
+  const width = Number(props.width ?? 0)
+  const height = Number(props.height ?? 0)
+  const isPositive = value >= 0
+  const labelX = isPositive ? x + Math.abs(width) + 8 : x - Math.abs(width) - 8
+  return (
+    <text
+      x={labelX}
+      y={y + height / 2}
+      textAnchor={isPositive ? 'start' : 'end'}
+      dominantBaseline="middle"
+      className="fill-foreground"
+      fontSize={12}
+    >
+      {formatMoney(value)}
+    </text>
+  )
+}
+
+function ProfitChart({
+  groups,
+  groupBy,
+}: {
+  groups: BreakdownGroup[]
+  groupBy: GroupBy
+}) {
+  const chartGroups = sortGroups(groups, { key: 'profit', direction: 'desc' })
+  const data = chartGroups.map((group) => ({
+    key: String(group.key),
+    name: group.name,
+    profit: group.metrics.profit,
+  }))
+  const values = data.map((item) => item.profit)
+  const min = Math.min(0, ...values)
+  const max = Math.max(0, ...values)
+  const span = max - min
+  const padding = span > 0 ? span * 0.35 : 1
+  const domain: [number, number] = [
+    min < 0 ? min - padding : 0,
+    max > 0 ? max + padding : padding,
+  ]
+  const description = groupBy === 'product' ? 'По товарам' : 'По площадкам'
+
+  return (
+    <Card role="region" aria-label="Диаграмма прибыли">
+      <CardHeader>
+        <CardTitle>Прибыль</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {data.length === 0 ? (
+          <p className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
+            Нет данных за период
+          </p>
+        ) : (
+          <ChartContainer
+            config={profitChartConfig}
+            className="aspect-auto h-[220px] w-full"
+          >
+            <BarChart
+              data={data}
+              layout="vertical"
+              margin={{ top: 4, right: 4, bottom: 4, left: 0 }}
+              accessibilityLayer
+            >
+              <XAxis type="number" hide domain={domain} />
+              <YAxis
+                type="category"
+                dataKey="name"
+                width={92}
+                tickLine={false}
+                axisLine={false}
+              />
+              <ReferenceLine x={0} stroke="var(--border)" />
+              <ChartTooltip
+                content={
+                  <ChartTooltipContent
+                    formatter={(value) => formatMoney(Number(value))}
+                  />
+                }
+              />
+              <Bar
+                dataKey="profit"
+                radius={4}
+                maxBarSize={28}
+                minPointSize={1}
+                isAnimationActive={false}
+              >
+                {data.map((item) => (
+                  <Cell
+                    key={item.key}
+                    fill={
+                      item.profit < 0 ? 'var(--destructive)' : 'var(--primary)'
+                    }
+                  />
+                ))}
+                <LabelList dataKey="profit" content={ProfitBarLabel} />
+              </Bar>
+            </BarChart>
+          </ChartContainer>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function SortableHead({
+  label,
+  sortKey,
+  sort,
+  onSort,
+}: {
+  label: string
+  sortKey: SortKey
+  sort: SortState
+  onSort: (key: SortKey) => void
+}) {
+  const active = sort.key === sortKey
+  const ariaSort = active
+    ? sort.direction === 'asc'
+      ? 'ascending'
+      : 'descending'
+    : 'none'
+
+  return (
+    <TableHead className="text-right" aria-sort={ariaSort}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="-mr-2 h-8 px-2 font-medium"
+        aria-label={`Сортировать по ${sortColumnLabels[sortKey]}`}
+        onClick={() => onSort(sortKey)}
+      >
+        {label}
+        {active &&
+          (sort.direction === 'desc' ? (
+            <ArrowDown aria-hidden="true" className="size-4" />
+          ) : (
+            <ArrowUp aria-hidden="true" className="size-4" />
+          ))}
+      </Button>
+    </TableHead>
+  )
+}
+
+function BreakdownTable({
+  groups,
+  summary,
+  groupBy,
+  sort,
+  onSort,
+}: {
+  groups: BreakdownGroup[]
+  summary: Summary
+  groupBy: GroupBy
+  sort: SortState
+  onSort: (key: SortKey) => void
+}) {
+  const rows = sortGroups(groups, sort)
+
+  return (
+    <Card>
+      <CardContent>
+        <span className="sr-only" aria-live="polite">
+          {`Сортировка: ${sortLabels[sort.key]}, ${directionLabels[sort.direction]}`}
+        </span>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{groupBy === 'product' ? 'Товар' : 'Площадка'}</TableHead>
+              <TableHead className="text-right">Выручка</TableHead>
+              <TableHead className="text-right">Себестоимость</TableHead>
+              <SortableHead
+                label="Расходы"
+                sortKey="expense_total"
+                sort={sort}
+                onSort={onSort}
+              />
+              <SortableHead
+                label="Прибыль"
+                sortKey="profit"
+                sort={sort}
+                onSort={onSort}
+              />
+              <SortableHead
+                label="Маржа"
+                sortKey="margin_percent"
+                sort={sort}
+                onSort={onSort}
+              />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((group) => (
+              <TableRow key={String(group.key)}>
+                <TableCell className="font-medium">{group.name}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatMoney(group.metrics.revenue)}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatMoney(group.metrics.cost)}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatMoney(group.metrics.expense_total)}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatMoney(group.metrics.profit)}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatPercent(group.metrics.margin_percent)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell className="font-medium">Итого</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatMoney(summary.revenue)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatMoney(summary.cost)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatMoney(summary.expense_total)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatMoney(summary.profit)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatPercent(summary.margin_percent)}
+              </TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </CardContent>
+    </Card>
+  )
+}
+
 function LoadingOverview() {
   return (
     <div className="flex flex-col gap-4 md:gap-6" aria-busy="true">
@@ -174,10 +505,52 @@ function LoadingOverview() {
   )
 }
 
+function LoadingBreakdown() {
+  return (
+    <div className="flex flex-col gap-4 md:gap-6" aria-busy="true">
+      <p role="status" className="sr-only">
+        Загрузка разбивки…
+      </p>
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+        {Array.from({ length: 2 }, (_, index) => (
+          <Card key={index}>
+            <CardHeader>
+              <Skeleton className="h-5 w-40" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-[220px] w-full" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-5 w-48" />
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
 export function OverviewPage({ period }: { period: Period }) {
+  const [groupBy, setGroupBy] = useState<GroupBy>('product')
+  const [sort, setSort] = useState<SortState>(DEFAULT_SORT)
+
   const summary = useQuery({
     queryKey: ['summary', { date_from: period.from, date_to: period.to }],
     queryFn: ({ signal }) => fetchSummary(period, { signal }),
+    ...queryOptions,
+  })
+  const breakdown = useQuery({
+    queryKey: [
+      'breakdown',
+      { date_from: period.from, date_to: period.to, group_by: groupBy },
+    ],
+    queryFn: ({ signal }) => fetchBreakdown(period, groupBy, { signal }),
     ...queryOptions,
   })
 
@@ -211,6 +584,17 @@ export function OverviewPage({ period }: { period: Period }) {
   const stockTitle = period.to
     ? `В товаре на ${formatDate(period.to)}`
     : 'В товаре'
+
+  const handleSort = (key: SortKey) => {
+    setSort((current) =>
+      current.key === key
+        ? {
+            key,
+            direction: current.direction === 'desc' ? 'asc' : 'desc',
+          }
+        : { key, direction: 'desc' },
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
@@ -253,7 +637,54 @@ export function OverviewPage({ period }: { period: Period }) {
         </Card>
       )}
 
-      <ExpenseChart summary={data} />
+      <ToggleGroup
+        type="single"
+        value={groupBy}
+        onValueChange={(value) => {
+          if (value === 'product' || value === 'marketplace') setGroupBy(value)
+        }}
+        variant="outline"
+        aria-label="Группировка"
+      >
+        <ToggleGroupItem value="product">По товарам</ToggleGroupItem>
+        <ToggleGroupItem value="marketplace">По площадкам</ToggleGroupItem>
+      </ToggleGroup>
+
+      {breakdown.isError ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Финансовый обзор</CardTitle>
+            <CardDescription>Не удалось загрузить обзор</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p role="alert" className="mb-4 text-sm text-destructive">
+              Проверьте период и подключение к API, затем попробуйте ещё раз.
+            </p>
+            <Button
+              disabled={breakdown.isFetching}
+              onClick={() => void breakdown.refetch()}
+            >
+              Повторить
+            </Button>
+          </CardContent>
+        </Card>
+      ) : breakdown.isPending ? (
+        <LoadingBreakdown />
+      ) : (
+        <>
+          <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+            <ProfitChart groups={breakdown.data} groupBy={groupBy} />
+            <ExpenseChart summary={data} />
+          </div>
+          <BreakdownTable
+            groups={breakdown.data}
+            summary={data}
+            groupBy={groupBy}
+            sort={sort}
+            onSort={handleSort}
+          />
+        </>
+      )}
     </div>
   )
 }

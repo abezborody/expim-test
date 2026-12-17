@@ -1,0 +1,421 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, expect, it } from 'vitest'
+import { App } from './App'
+import { server } from './test/setup'
+
+const summary = {
+  sold_quantity: 5,
+  revenue: 690000,
+  cost: 400000,
+  expense_total: 129000,
+  expenses: { commission: 69000, logistics: 27000, advertising: 33000 },
+  profit: 161000,
+  margin_percent: '23.33',
+  expense_percent: '18.70',
+  stock_quantity: 4,
+  stock_value: 280000,
+}
+
+const productGroups = [
+  {
+    key: 1,
+    name: 'Товар А',
+    metrics: {
+      sold_quantity: 3,
+      revenue: 450000,
+      cost: 280000,
+      expenses: { commission: 45000, logistics: 15000, advertising: 25000 },
+      expense_total: 85000,
+      profit: 85000,
+      margin_percent: '18.89',
+    },
+    sale_ids: [1, 2],
+  },
+  {
+    key: 2,
+    name: 'Товар Б',
+    metrics: {
+      sold_quantity: 2,
+      revenue: 240000,
+      cost: 120000,
+      expenses: { commission: 24000, logistics: 12000, advertising: 8000 },
+      expense_total: 44000,
+      profit: 76000,
+      margin_percent: '31.67',
+    },
+    sale_ids: [3],
+  },
+]
+
+const marketplaceGroups = [
+  {
+    key: 'ozon',
+    name: 'Ozon',
+    metrics: {
+      sold_quantity: 4,
+      revenue: 540000,
+      cost: 300000,
+      expenses: { commission: 54000, logistics: 22000, advertising: 23000 },
+      expense_total: 99000,
+      profit: 141000,
+      margin_percent: '26.11',
+    },
+    sale_ids: [1, 3],
+  },
+  {
+    key: 'wb',
+    name: 'WB',
+    metrics: {
+      sold_quantity: 1,
+      revenue: 150000,
+      cost: 100000,
+      expenses: { commission: 15000, logistics: 5000, advertising: 10000 },
+      expense_total: 30000,
+      profit: 20000,
+      margin_percent: '13.33',
+    },
+    sale_ids: [2],
+  },
+]
+
+const sortGroups = [
+  {
+    key: 1,
+    name: 'Товар А',
+    metrics: {
+      sold_quantity: 3,
+      revenue: 450000,
+      cost: 280000,
+      expenses: { commission: 45000, logistics: 15000, advertising: 25000 },
+      expense_total: 85000,
+      profit: 85000,
+      margin_percent: '9.00',
+    },
+    sale_ids: [1],
+  },
+  {
+    key: 2,
+    name: 'Товар Б',
+    metrics: {
+      sold_quantity: 2,
+      revenue: 240000,
+      cost: 120000,
+      expenses: { commission: 24000, logistics: 12000, advertising: 8000 },
+      expense_total: 44000,
+      profit: 76000,
+      margin_percent: '31.67',
+    },
+    sale_ids: [2],
+  },
+  {
+    key: 3,
+    name: 'Товар В',
+    metrics: {
+      sold_quantity: 1,
+      revenue: 0,
+      cost: 10000,
+      expenses: { commission: 0, logistics: 0, advertising: 5000 },
+      expense_total: 5000,
+      profit: -10000,
+      margin_percent: null,
+    },
+    sale_ids: [3],
+  },
+]
+
+function renderApp() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
+
+  render(
+    <QueryClientProvider client={client}>
+      <App />
+    </QueryClientProvider>,
+  )
+}
+
+function bodyRowNames() {
+  const table = screen.getByRole('table')
+  return within(table)
+    .getAllByRole('row')
+    .slice(1, -1)
+    .map((row) => row.textContent)
+}
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/')
+})
+
+it('requests the product breakdown with period and grouping, and renders chart, rows, and summary total', async () => {
+  const breakdownQueries: string[] = []
+  server.use(
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.get('/api/analytics/breakdown', ({ request }) => {
+      breakdownQueries.push(new URL(request.url).search)
+      return HttpResponse.json(productGroups)
+    }),
+  )
+
+  renderApp()
+
+  const chart = await screen.findByRole('region', { name: 'Диаграмма прибыли' })
+  await waitFor(() =>
+    expect(within(chart).getAllByText('850 ₽').length).toBeGreaterThan(0),
+  )
+  expect(within(chart).getByText('Товар А')).toBeTruthy()
+  expect(within(chart).getAllByText('760 ₽').length).toBeGreaterThan(0)
+  expect(within(chart).getByText('Товар Б')).toBeTruthy()
+
+  const rows = bodyRowNames()
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toContain('Товар А')
+  expect(rows[0]).toContain('4 500 ₽')
+  expect(rows[0]).toContain('2 800 ₽')
+  expect(rows[0]).toContain('850 ₽')
+  expect(rows[0]).toContain('18,89%')
+  expect(rows[1]).toContain('Товар Б')
+  expect(rows[1]).toContain('31,67%')
+
+  const table = screen.getByRole('table')
+  const allRows = within(table).getAllByRole('row')
+  const total = allRows[allRows.length - 1]
+  expect(total.textContent).toContain('Итого')
+  expect(total.textContent).toContain('6 900 ₽')
+  expect(total.textContent).toContain('4 000 ₽')
+  expect(total.textContent).toContain('1 290 ₽')
+  expect(total.textContent).toContain('1 610 ₽')
+  expect(total.textContent).toContain('23,33%')
+
+  const profitHeader = screen
+    .getByRole('button', { name: 'Сортировать по прибыли' })
+    .closest('th')
+  const expensesHeader = screen
+    .getByRole('button', { name: 'Сортировать по расходам' })
+    .closest('th')
+  const marginHeader = screen
+    .getByRole('button', { name: 'Сортировать по марже' })
+    .closest('th')
+  expect(profitHeader?.getAttribute('aria-sort')).toBe('descending')
+  expect(expensesHeader?.getAttribute('aria-sort')).toBe('none')
+  expect(marginHeader?.getAttribute('aria-sort')).toBe('none')
+  expect(breakdownQueries).toEqual([
+    '?date_from=2026-12-01&date_to=2026-12-07&group_by=product',
+  ])
+})
+
+it('switches grouping for chart and table and includes period and grouping in request keys', async () => {
+  const user = userEvent.setup()
+  const breakdownQueries: string[] = []
+  server.use(
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.get('/api/analytics/breakdown', ({ request }) => {
+      const url = new URL(request.url)
+      breakdownQueries.push(url.search)
+      return HttpResponse.json(
+        url.searchParams.get('group_by') === 'marketplace'
+          ? marketplaceGroups
+          : productGroups,
+      )
+    }),
+  )
+
+  renderApp()
+  await screen.findAllByText('Товар А')
+
+  const marketplaceToggle = screen.getByRole('radio', { name: 'По площадкам' })
+  await user.click(marketplaceToggle)
+
+  expect(marketplaceToggle.getAttribute('aria-checked')).toBe('true')
+  expect((await screen.findAllByText('Ozon')).length).toBeGreaterThan(0)
+  const chart = await screen.findByRole('region', { name: 'Диаграмма прибыли' })
+  await waitFor(() =>
+    expect(within(chart).getAllByText('1 410 ₽').length).toBeGreaterThan(0),
+  )
+  expect(within(chart).getAllByText('200 ₽').length).toBeGreaterThan(0)
+
+  const rows = bodyRowNames()
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toContain('Ozon')
+  expect(rows[0]).toContain('26,11%')
+  expect(rows[1]).toContain('WB')
+  expect(rows[1]).toContain('13,33%')
+
+  fireEvent.change(screen.getByLabelText('Начало периода'), {
+    target: { value: '2026-12-02' },
+  })
+
+  await waitFor(() =>
+    expect(breakdownQueries).toContain(
+      '?date_from=2026-12-02&date_to=2026-12-07&group_by=marketplace',
+    ),
+  )
+  expect(marketplaceToggle.getAttribute('aria-checked')).toBe('true')
+  expect(
+    screen.getByRole('radio', { name: 'По товарам' }).getAttribute('aria-checked'),
+  ).toBe('false')
+})
+
+it('sorts profit, expenses and margin numerically in both directions and always keeps undefined margin last', async () => {
+  const user = userEvent.setup()
+  server.use(
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.get('/api/analytics/breakdown', () => HttpResponse.json(sortGroups)),
+  )
+
+  renderApp()
+  await screen.findAllByText('Товар А')
+
+  const chart = screen.getByRole('region', { name: 'Диаграмма прибыли' })
+  await waitFor(() =>
+    expect(within(chart).getAllByText('−100 ₽').length).toBeGreaterThan(0),
+  )
+
+  expect(bodyRowNames().map((row) => row?.slice(0, 7))).toEqual([
+    'Товар А',
+    'Товар Б',
+    'Товар В',
+  ])
+  expect(screen.getByText('Сортировка: прибыль, по убыванию')).toBeTruthy()
+
+  const profitButton = screen.getByRole('button', { name: 'Сортировать по прибыли' })
+  await user.click(profitButton)
+  expect(profitButton.closest('th')?.getAttribute('aria-sort')).toBe('ascending')
+  expect(bodyRowNames().map((row) => row?.slice(0, 7))).toEqual([
+    'Товар В',
+    'Товар Б',
+    'Товар А',
+  ])
+
+  const expensesButton = screen.getByRole('button', {
+    name: 'Сортировать по расходам',
+  })
+  await user.click(expensesButton)
+  expect(expensesButton.closest('th')?.getAttribute('aria-sort')).toBe('descending')
+  expect(profitButton.closest('th')?.getAttribute('aria-sort')).toBe('none')
+  expect(bodyRowNames().map((row) => row?.slice(0, 7))).toEqual([
+    'Товар А',
+    'Товар Б',
+    'Товар В',
+  ])
+
+  await user.click(expensesButton)
+  expect(expensesButton.closest('th')?.getAttribute('aria-sort')).toBe('ascending')
+  expect(bodyRowNames().map((row) => row?.slice(0, 7))).toEqual([
+    'Товар В',
+    'Товар Б',
+    'Товар А',
+  ])
+
+  const marginButton = screen.getByRole('button', { name: 'Сортировать по марже' })
+  await user.click(marginButton)
+  expect(marginButton.closest('th')?.getAttribute('aria-sort')).toBe('descending')
+  expect(screen.getByText('Сортировка: маржа, по убыванию')).toBeTruthy()
+  expect(bodyRowNames().map((row) => row?.slice(0, 7))).toEqual([
+    'Товар Б',
+    'Товар А',
+    'Товар В',
+  ])
+
+  await user.click(marginButton)
+  expect(marginButton.closest('th')?.getAttribute('aria-sort')).toBe('ascending')
+  expect(screen.getByText('Сортировка: маржа, по возрастанию')).toBeTruthy()
+  expect(bodyRowNames().map((row) => row?.slice(0, 7))).toEqual([
+    'Товар А',
+    'Товар Б',
+    'Товар В',
+  ])
+
+  const table = screen.getByRole('table')
+  const allRows = within(table).getAllByRole('row')
+  expect(allRows[allRows.length - 1].textContent).toContain('Итого')
+  expect(allRows[allRows.length - 1].textContent).toContain('1 610 ₽')
+})
+
+it('shows an empty breakdown for a period without sales while keeping available stock visible', async () => {
+  server.use(
+    http.get('/api/analytics/summary', () =>
+      HttpResponse.json({
+        sold_quantity: 0,
+        revenue: 0,
+        cost: 0,
+        expense_total: 0,
+        expenses: { commission: 0, logistics: 0, advertising: 0 },
+        profit: 0,
+        margin_percent: null,
+        expense_percent: null,
+        stock_quantity: 4,
+        stock_value: 380000,
+      }),
+    ),
+    http.get('/api/analytics/breakdown', () => HttpResponse.json([])),
+  )
+
+  renderApp()
+
+  expect(await screen.findByText('За этот период продаж нет')).toBeTruthy()
+  expect(screen.getByText('В товаре на 07.12.2026')).toBeTruthy()
+  expect(screen.getByText('3 800 ₽')).toBeTruthy()
+  expect(screen.getByText('4 шт.')).toBeTruthy()
+  const chart = screen.getByRole('region', { name: 'Диаграмма прибыли' })
+  expect(within(chart).getByText('Нет данных за период')).toBeTruthy()
+  const table = screen.getByRole('table')
+  expect(within(table).queryByText('Товар А')).toBeNull()
+  const rows = within(table).getAllByRole('row')
+  expect(rows).toHaveLength(2)
+  expect(rows[1].textContent).toContain('Итого')
+  expect(rows[1].textContent).toContain('—')
+})
+
+it('recovers from a breakdown read failure with keyboard retry without refetching summary', async () => {
+  const user = userEvent.setup()
+  let summaryCalls = 0
+  let breakdownCalls = 0
+  server.use(
+    http.get('/api/analytics/summary', () => {
+      summaryCalls += 1
+      return HttpResponse.json(summary)
+    }),
+    http.get('/api/analytics/breakdown', () => {
+      breakdownCalls += 1
+      return breakdownCalls === 1
+        ? HttpResponse.error()
+        : HttpResponse.json(productGroups)
+    }),
+  )
+
+  renderApp()
+
+  expect(await screen.findByText('Не удалось загрузить обзор')).toBeTruthy()
+  expect(screen.getByRole('alert')).toBeTruthy()
+  const retry = screen.getByRole('button', { name: 'Повторить' })
+  retry.focus()
+  await user.keyboard('{Enter}')
+
+  expect((await screen.findAllByText('Товар А')).length).toBeGreaterThan(0)
+  expect(summaryCalls).toBe(1)
+  expect(breakdownCalls).toBe(2)
+})
+
+it('treats an invalid breakdown payload as an error that can be retried', async () => {
+  const user = userEvent.setup()
+  let calls = 0
+  server.use(
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.get('/api/analytics/breakdown', () => {
+      calls += 1
+      return calls === 1
+        ? HttpResponse.json([{ ...productGroups[0], key: true }])
+        : HttpResponse.json(productGroups)
+    }),
+  )
+
+  renderApp()
+
+  expect(await screen.findByText('Не удалось загрузить обзор')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Повторить' }))
+  expect((await screen.findAllByText('Товар А')).length).toBeGreaterThan(0)
+})
