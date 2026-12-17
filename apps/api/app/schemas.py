@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 Market = Literal["ozon", "wb"]
 
@@ -40,6 +40,23 @@ class PurchaseInput(BaseModel):
     product_id: int = Field(ge=1)
     quantity: int = Field(ge=1)
     unit_cost: int = Field(ge=0)
+
+
+class ExpenseInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    commission: int = Field(default=0, ge=0)
+    logistics: int = Field(default=0, ge=0)
+    advertising: int = Field(default=0, ge=0)
+
+
+class SaleInput(BaseModel):
+    date: date
+    product_id: int = Field(ge=1)
+    quantity: int = Field(ge=1)
+    marketplace: Market
+    unit_price: int = Field(ge=0)
+    expenses: ExpenseInput = Field(default_factory=ExpenseInput)
 
 
 class PurchaseOut(BaseModel):

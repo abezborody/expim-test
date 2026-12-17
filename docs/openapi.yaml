@@ -4,7 +4,8 @@ info:
   version: 0.1.0
   description: |
     Целевой контракт прототипа. Реализованы GET /health, GET /products, GET /inventory,
-    GET /analytics/summary, GET /analytics/breakdown, GET /operations, GET /sales/{id} и POST /purchases.
+    GET /analytics/summary, GET /analytics/breakdown, GET /operations, GET /sales/{id},
+    POST /purchases и POST /sales.
     Остальные операции запланированы и помечены x-implemented: false.
     Все денежные поля — целые копейки, проценты — десятичные строки с двумя знаками.
     Даты включительны. Без границ берётся вся история. Остатки считаются на конец периода.
@@ -196,7 +197,7 @@ paths:
   /sales:
     post:
       operationId: addSale
-      x-implemented: false
+      x-implemented: true
       summary: Записать продажу с проверкой последующих списаний
       requestBody:
         required: true

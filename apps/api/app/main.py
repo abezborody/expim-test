@@ -5,6 +5,7 @@ from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -21,13 +22,16 @@ from app.schemas import (
     PurchaseInput,
     PurchaseOut,
     SaleDetailOut,
+    SaleInput,
     SaleOut,
     SummaryOut,
 )
 from app.services.breakdown import get_breakdown as get_breakdown_service
 from app.services.catalog import list_products as list_products_service
 from app.services.inventory import get_inventory as get_inventory_service
+from app.services.operations import ShortageError
 from app.services.operations import add_purchase as add_purchase_service
+from app.services.operations import add_sale as add_sale_service
 from app.services.operations import get_sale as get_sale_service
 from app.services.operations import list_operations as list_operations_service
 from app.services.summary import get_summary as get_summary_service
@@ -136,6 +140,38 @@ def add_purchase(payload: PurchaseInput, session: SessionDep) -> dict:
             }
     except LookupError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
+    return result
+
+
+@router.post(
+    "/sales", response_model=SaleDetailOut, status_code=201, tags=["operations"]
+)
+def add_sale(payload: SaleInput, session: SessionDep) -> dict | JSONResponse:
+    try:
+        with session.begin():
+            sale = add_sale_service(
+                session,
+                product_id=payload.product_id,
+                marketplace=payload.marketplace,
+                date=payload.date,
+                quantity=payload.quantity,
+                unit_price=payload.unit_price,
+                expenses=payload.expenses.model_dump(),
+            )
+            result = get_sale_service(session, sale.id)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ShortageError as error:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "detail": error.detail,
+                "product_id": error.product_id,
+                "date": error.date.isoformat(),
+                "available": error.available,
+                "requested": error.requested,
+            },
+        )
     return result
 
 
