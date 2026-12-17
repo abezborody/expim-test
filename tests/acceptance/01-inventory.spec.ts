@@ -198,6 +198,41 @@ test('navigation menu works from the keyboard and Escape restores focus', async 
     const sheet = page.locator('[data-sidebar="sidebar"][data-mobile="true"]')
     await expect(sheet).toBeVisible()
     await expect(sheet.getByRole('link', { name: 'Остатки' })).toBeVisible()
+    if (width === 390) {
+      await expect
+        .poll(async () => {
+          const boxes = await Promise.all(
+            ['Обзор', 'Журнал', 'Остатки'].map((name) =>
+              sheet.getByRole('link', { name, exact: true }).boundingBox(),
+            ),
+          )
+          if (boxes.some((box) => box === null)) return false
+          const [first] = boxes
+          const fitsWithoutTruncation = await Promise.all(
+            ['Обзор', 'Журнал', 'Остатки'].map((name) =>
+              sheet
+                .getByRole('link', { name, exact: true })
+                .evaluate((link) => {
+                  const label = link.querySelector('span:last-child')
+                  return (
+                    label === null ||
+                    label.scrollWidth <= label.clientWidth + 1
+                  )
+                }),
+            ),
+          )
+          return (
+            fitsWithoutTruncation.every(Boolean) &&
+            boxes.every(
+              (box) =>
+                box!.x >= 0 &&
+                box!.x + box!.width <= width &&
+                Math.abs(box!.y - first!.y) < 1,
+            )
+          )
+        })
+        .toBe(true)
+    }
     const focusInside = await page.evaluate(() =>
       Boolean(document.activeElement?.closest('[data-mobile="true"]')),
     )

@@ -23,15 +23,19 @@ export function NavMain({ items }: { items: NavMainItem[] }) {
   }
 
   return (
-    <SidebarGroup>
+    <SidebarGroup className={isMobile ? 'p-2' : undefined}>
       <SidebarGroupContent>
-        <SidebarMenu>
+        <SidebarMenu className={isMobile ? 'flex-row gap-1' : undefined}>
           {items.map((item) => (
-            <SidebarMenuItem key={item.title}>
+            <SidebarMenuItem
+              key={item.title}
+              className={isMobile ? 'min-w-0 flex-1' : undefined}
+            >
               <SidebarMenuButton
                 asChild
                 tooltip={item.title}
                 isActive={item.isActive}
+                className={isMobile ? 'justify-center gap-1 px-1.5' : undefined}
               >
                 <a
                   href={item.url}
