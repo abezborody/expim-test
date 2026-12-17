@@ -3,7 +3,8 @@ info:
   title: EXPIM
   version: 0.1.0
   description: |
-    Целевой контракт прототипа. Реализован только GET /health.
+    Целевой контракт прототипа. Реализованы GET /health, GET /products и GET /inventory.
+    Остальные операции запланированы и помечены x-implemented: false.
     Все денежные поля — целые копейки, проценты — десятичные строки с двумя знаками.
     Даты включительны. Без границ берётся вся история. Остатки считаются на конец периода.
     Списание FIFO охватывает всю историю до фильтрации.
@@ -13,6 +14,7 @@ paths:
   /health:
     get:
       operationId: health
+      x-implemented: true
       summary: Проверить доступность API
       responses:
         '200':
@@ -27,6 +29,7 @@ paths:
   /products:
     get:
       operationId: listProducts
+      x-implemented: true
       summary: Получить товары с доступными площадками
       responses:
         '200':
@@ -48,6 +51,7 @@ paths:
   /analytics/summary:
     get:
       operationId: getSummary
+      x-implemented: false
       summary: Получить показатели за период и склад на конец периода
       parameters:
         - {$ref: '#/components/parameters/From'}
@@ -81,6 +85,7 @@ paths:
   /analytics/breakdown:
     get:
       operationId: getBreakdown
+      x-implemented: false
       summary: Получить показатели и ссылки на продажи по группам
       parameters:
         - {$ref: '#/components/parameters/From'}
@@ -107,6 +112,7 @@ paths:
   /inventory:
     get:
       operationId: getInventory
+      x-implemented: true
       summary: Получить остатки по товарам и партиям
       parameters:
         - {$ref: '#/components/parameters/To'}
@@ -132,6 +138,7 @@ paths:
   /operations:
     get:
       operationId: listOperations
+      x-implemented: false
       summary: Получить журнал в хронологическом порядке
       parameters:
         - {$ref: '#/components/parameters/From'}
@@ -151,6 +158,7 @@ paths:
   /sales/{id}:
     get:
       operationId: getSale
+      x-implemented: false
       summary: Объяснить расчёт прибыли по продаже
       parameters:
         - name: id
@@ -168,6 +176,7 @@ paths:
   /purchases:
     post:
       operationId: addPurchase
+      x-implemented: false
       summary: Записать поступление и пересчитать FIFO товара
       requestBody:
         required: true
@@ -186,6 +195,7 @@ paths:
   /sales:
     post:
       operationId: addSale
+      x-implemented: false
       summary: Записать продажу с проверкой последующих списаний
       requestBody:
         required: true
@@ -229,6 +239,7 @@ paths:
   /demo/reset:
     post:
       operationId: resetDemo
+      x-implemented: false
       summary: Атомарно заменить локальные данные демонстрационным набором из SPEC
       responses:
         '204': {description: Данные восстановлены}
