@@ -8,7 +8,8 @@ Own cross-application acceptance tests and evidence. Keep new end-to-end tests u
 | Case | Action | Evidence required |
 |---|---|---|
 | Baseline | Open the default period and switch grouping | Every SPEC row and total matches. The first sale consumes two batches, has three expense categories and counts once. |
-| Period | Select December 4, then December 6 separately | Empty sales and nonempty inventory on the 4th. On the 6th, the WB sale uses the later batch and closing inventory excludes future withdrawals. |
+| Receipt boundary | Select December 3 and 4 as separate one-day periods | On the 3rd, only A is in stock (4 units, 380000 kopecks). On the 4th, the journal contains only the receipt of 5 units of B and closing inventory totals 9 units, 680000 kopecks. Verify summary and inventory agree on both dates, with no sales and null percentages. |
+| Period | Select December 6 alone | The WB sale uses the later batch. Closing stock is 400000 kopecks, excluding the December 7 withdrawal. |
 | Recalculation | Add the November 30 purchase from SPEC | Reopen the December 5 sale. Verify its new allocations, cost and profit, including cached views. |
 | Shortages | Run both rejected sales from SPEC independently | Verify 409 date, available and requested units for the failing sale. Compare journal, details, summary and stock before and after each rejection. |
 | Boundaries | Use an empty warehouse with the catalog present. Receive and sell on the same day at zero sale price | Loss is allowed, percentages are null and displayed as a dash. Check within-day ID ordering with two differently priced batches. |

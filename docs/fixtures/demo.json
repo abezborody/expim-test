@@ -5,8 +5,8 @@
   ],
   "purchases": [
     {"date": "2026-12-01", "product_id": 1, "quantity": 1, "unit_cost": 80000},
-    {"date": "2026-12-02", "product_id": 2, "quantity": 5, "unit_cost": 60000},
-    {"date": "2026-12-03", "product_id": 1, "quantity": 3, "unit_cost": 100000}
+    {"date": "2026-12-03", "product_id": 1, "quantity": 3, "unit_cost": 100000},
+    {"date": "2026-12-04", "product_id": 2, "quantity": 5, "unit_cost": 60000}
   ],
   "sales": [
     {

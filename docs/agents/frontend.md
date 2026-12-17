@@ -1,6 +1,6 @@
 # Frontend implementation
 
-Own `apps/web`, its component tests and frontend dependency changes in the root npm lockfile. Follow the seven [acceptance scenarios](../../SPEC.md) and the [API contract](../openapi.yaml). Keep Russian labels and use the existing Tailwind theme and shadcn/ui controls.
+Own `apps/web`, its component tests and frontend dependency changes in the root npm lockfile. Follow the seven [acceptance scenarios](../../SPEC.md), the [dashboard wireframes and interactions](../dashboard.md) and the [API contract](../openapi.yaml). Keep Russian labels and use the existing Tailwind theme and shadcn/ui controls.
 
 1. **API boundary.** Model the response and error shapes in strict TypeScript. Use relative `/api` requests. Keep the [demo inputs](../fixtures/demo.json) and example responses confined to tests or development mocks. Verify that the production build requests live data and that an unreachable API exposes retry.
 2. **Overview.** Start with December 1–7, 2026. Include dates and grouping in request keys. Send only `date_to` for inventory. Render the summary, both charts and the sortable breakdown. Sort percentage strings numerically with nulls last in both directions. Keep the total fixed. Check that an empty sales period can still show stock.
