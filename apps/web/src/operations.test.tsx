@@ -610,3 +610,276 @@ it('shows a retryable catalog error inside the operation dialog', async () => {
   await user.click(within(dialog).getByLabelText('Товар'))
   expect(await screen.findByRole('option', { name: 'Товар А' })).toBeTruthy()
 })
+
+const saleDetailResponse = {
+  id: 4,
+  kind: 'sale',
+  date: '2026-12-05',
+  product_id: 1,
+  marketplace: 'ozon',
+  quantity: 2,
+  unit_price: 150000,
+  expenses: { commission: 30050, logistics: 10000, advertising: 0 },
+  metrics: {
+    sold_quantity: 2,
+    revenue: 300000,
+    cost: 180000,
+    expenses: { commission: 30050, logistics: 10000, advertising: 0 },
+    expense_total: 40050,
+    profit: 79950,
+    margin_percent: '26.65',
+  },
+  allocations: [
+    { batch_id: 1, date: '2026-12-01', quantity: 1, unit_cost: 80000, value: 80000 },
+    { batch_id: 2, date: '2026-12-03', quantity: 1, unit_cost: 100000, value: 100000 },
+  ],
+}
+
+async function selectSale(dialog: HTMLElement) {
+  const user = userEvent.setup()
+  await user.click(within(dialog).getByLabelText('Тип операции'))
+  await user.click(await screen.findByRole('option', { name: 'Продажа' }))
+  return user
+}
+
+it('creates a sale with marketplace and three expenses, treating blank expenses as zero and refreshing the overview', async () => {
+  let saleBody: unknown = null
+  let summaryCalls = 0
+  server.use(
+    http.get('/api/products', () => HttpResponse.json(products)),
+    http.get('/api/analytics/summary', () => {
+      summaryCalls += 1
+      return HttpResponse.json(summary)
+    }),
+    http.post('/api/sales', async ({ request }) => {
+      saleBody = await request.json()
+      return HttpResponse.json(saleDetailResponse, { status: 201 })
+    }),
+  )
+
+  renderApp()
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
+
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Операция' }))
+  const dialog = await screen.findByRole('dialog')
+  const user = await selectSale(dialog)
+  fireEvent.change(within(dialog).getByLabelText('Дата'), {
+    target: { value: '2026-12-05' },
+  })
+  await user.click(within(dialog).getByLabelText('Товар'))
+  await user.click(await screen.findByRole('option', { name: 'Товар А' }))
+  await user.click(within(dialog).getByLabelText('Площадка'))
+  await user.click(await screen.findByRole('option', { name: 'Ozon' }))
+  await user.type(within(dialog).getByLabelText('Количество'), '2')
+  await user.type(within(dialog).getByLabelText('Цена за единицу'), '1 500')
+  await user.type(within(dialog).getByLabelText('Комиссия'), '300,50')
+  await user.type(within(dialog).getByLabelText('Логистика'), '100')
+  await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
+
+  await waitFor(() =>
+    expect(saleBody).toEqual({
+      date: '2026-12-05',
+      product_id: 1,
+      marketplace: 'ozon',
+      quantity: 2,
+      unit_price: 150000,
+      expenses: { commission: 30050, logistics: 10000, advertising: 0 },
+    }),
+  )
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await waitFor(() => expect(summaryCalls).toBe(2))
+})
+
+it('offers only the marketplaces available for the selected product', async () => {
+  server.use(
+    http.get('/api/products', () =>
+      HttpResponse.json([
+        { id: 1, sku: 'PRODUCT-A', name: 'Товар А', marketplaces: ['wb'] },
+      ]),
+    ),
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+  )
+
+  renderApp()
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
+
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  const dialog = await screen.findByRole('dialog')
+  await selectSale(dialog)
+  await user.click(within(dialog).getByLabelText('Товар'))
+  await user.click(await screen.findByRole('option', { name: 'Товар А' }))
+  await user.click(within(dialog).getByLabelText('Площадка'))
+
+  expect(await screen.findByRole('option', { name: 'WB' })).toBeTruthy()
+  expect(screen.queryByRole('option', { name: 'Ozon' })).toBeNull()
+})
+
+it('shows the 409 shortage product, first problem sale date, requested and available stock while preserving the sale form', async () => {
+  let postCalls = 0
+  server.use(
+    http.get('/api/products', () => HttpResponse.json(products)),
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.post('/api/sales', () => {
+      postCalls += 1
+      return HttpResponse.json(
+        {
+          detail: 'Недостаточно товара Товар А на 07.12. Доступно 1 шт., запрошено 3 шт.',
+          product_id: 1,
+          date: '2026-12-07',
+          available: 1,
+          requested: 3,
+        },
+        { status: 409 },
+      )
+    }),
+  )
+
+  renderApp()
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
+
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  const dialog = await screen.findByRole('dialog')
+  await selectSale(dialog)
+  fireEvent.change(within(dialog).getByLabelText('Дата'), {
+    target: { value: '2026-12-07' },
+  })
+  await user.click(within(dialog).getByLabelText('Товар'))
+  await user.click(await screen.findByRole('option', { name: 'Товар А' }))
+  await user.click(within(dialog).getByLabelText('Площадка'))
+  await user.click(await screen.findByRole('option', { name: 'WB' }))
+  await user.type(within(dialog).getByLabelText('Количество'), '3')
+  await user.type(within(dialog).getByLabelText('Цена за единицу'), '1 500')
+  await user.type(within(dialog).getByLabelText('Комиссия'), '300')
+  await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
+
+  const alert = await within(dialog).findByRole('alert')
+  expect(alert.textContent).toContain('Товар А')
+  expect(alert.textContent).toContain('07.12.2026')
+  expect(alert.textContent).toContain('1 шт.')
+  expect(alert.textContent).toContain('3 шт.')
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect((within(dialog).getByLabelText('Дата') as HTMLInputElement).value).toBe('2026-12-07')
+  expect(within(dialog).getByLabelText('Товар').textContent).toContain('Товар А')
+  expect(within(dialog).getByLabelText('Площадка').textContent).toContain('WB')
+  expect((within(dialog).getByLabelText('Количество') as HTMLInputElement).value).toBe('3')
+  expect((within(dialog).getByLabelText('Цена за единицу') as HTMLInputElement).value).toBe('1 500')
+  expect((within(dialog).getByLabelText('Комиссия') as HTMLInputElement).value).toBe('300')
+  expect(postCalls).toBe(1)
+})
+
+it('marks sale fields reported by a 422 response and preserves entered values', async () => {
+  server.use(
+    http.get('/api/products', () => HttpResponse.json(products)),
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.post('/api/sales', () =>
+      HttpResponse.json(
+        {
+          detail: [
+            { loc: ['body', 'marketplace'], msg: 'invalid', type: 'value_error' },
+            { loc: ['body', 'unit_price'], msg: 'invalid', type: 'value_error' },
+            { loc: ['body', 'expenses', 'logistics'], msg: 'invalid', type: 'value_error' },
+          ],
+        },
+        { status: 422 },
+      ),
+    ),
+  )
+
+  renderApp()
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
+
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  const dialog = await screen.findByRole('dialog')
+  await selectSale(dialog)
+  fireEvent.change(within(dialog).getByLabelText('Дата'), {
+    target: { value: '2026-12-05' },
+  })
+  await user.click(within(dialog).getByLabelText('Товар'))
+  await user.click(await screen.findByRole('option', { name: 'Товар А' }))
+  await user.click(within(dialog).getByLabelText('Площадка'))
+  await user.click(await screen.findByRole('option', { name: 'Ozon' }))
+  await user.type(within(dialog).getByLabelText('Количество'), '2')
+  await user.type(within(dialog).getByLabelText('Цена за единицу'), '1 500')
+  await user.type(within(dialog).getByLabelText('Логистика'), '100')
+  await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
+
+  await waitFor(() =>
+    expect(within(dialog).getByLabelText('Площадка').getAttribute('aria-invalid')).toBe('true'),
+  )
+  expect(within(dialog).getByLabelText('Цена за единицу').getAttribute('aria-invalid')).toBe('true')
+  expect(within(dialog).getByLabelText('Логистика').getAttribute('aria-invalid')).toBe('true')
+  expect(within(dialog).getByRole('alert')).toBeTruthy()
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(within(dialog).getByLabelText('Площадка').textContent).toContain('Ozon')
+  expect((within(dialog).getByLabelText('Количество') as HTMLInputElement).value).toBe('2')
+  expect((within(dialog).getByLabelText('Цена за единицу') as HTMLInputElement).value).toBe('1 500')
+  expect((within(dialog).getByLabelText('Логистика') as HTMLInputElement).value).toBe('100')
+})
+
+it('blocks duplicate sale submissions and preserves sale fields after a network error', async () => {
+  let postCalls = 0
+  const saleBodies: unknown[] = []
+  let release = () => {}
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  server.use(
+    http.get('/api/products', () => HttpResponse.json(products)),
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.post('/api/sales', async ({ request }) => {
+      postCalls += 1
+      saleBodies.push(await request.json())
+      if (postCalls === 1) {
+        await pending
+        return HttpResponse.error()
+      }
+      return HttpResponse.json(saleDetailResponse, { status: 201 })
+    }),
+  )
+
+  renderApp()
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
+
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  const dialog = await screen.findByRole('dialog')
+  await selectSale(dialog)
+  fireEvent.change(within(dialog).getByLabelText('Дата'), {
+    target: { value: '2026-12-05' },
+  })
+  await user.click(within(dialog).getByLabelText('Товар'))
+  await user.click(await screen.findByRole('option', { name: 'Товар А' }))
+  await user.click(within(dialog).getByLabelText('Площадка'))
+  await user.click(await screen.findByRole('option', { name: 'Ozon' }))
+  await user.type(within(dialog).getByLabelText('Количество'), '2')
+  await user.type(within(dialog).getByLabelText('Цена за единицу'), '1 500')
+  await user.type(within(dialog).getByLabelText('Реклама'), '50')
+
+  const submit = within(dialog).getByRole('button', { name: 'Сохранить' })
+  fireEvent.click(submit)
+  await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(true))
+  fireEvent.submit(dialog.querySelector('form')!)
+  expect(postCalls).toBe(1)
+
+  release()
+  expect(
+    await within(dialog).findByText(
+      'Не удалось сохранить операцию. Проверьте подключение к API и попробуйте ещё раз.',
+    ),
+  ).toBeTruthy()
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(within(dialog).getByLabelText('Площадка').textContent).toContain('Ozon')
+  expect((within(dialog).getByLabelText('Количество') as HTMLInputElement).value).toBe('2')
+  expect((within(dialog).getByLabelText('Реклама') as HTMLInputElement).value).toBe('50')
+  expect(saleBodies[0]).toEqual({
+    date: '2026-12-05',
+    product_id: 1,
+    marketplace: 'ozon',
+    quantity: 2,
+    unit_price: 150000,
+    expenses: { commission: 0, logistics: 0, advertising: 5000 },
+  })
+})

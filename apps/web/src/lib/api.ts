@@ -93,6 +93,23 @@ export interface Sale {
   expenses: Expenses
 }
 
+export interface SaleInput {
+  date: string
+  product_id: number
+  marketplace: Marketplace
+  quantity: number
+  unit_price: number
+  expenses: Expenses
+}
+
+export interface Shortage {
+  detail: string
+  product_id: number
+  date: string
+  available: number
+  requested: number
+}
+
 export type Operation = Purchase | Sale
 
 export interface SaleDetail extends Sale {
@@ -376,4 +393,29 @@ export function fetchSale(id: number, options: { signal: AbortSignal }) {
 
 export function createPurchase(input: PurchaseInput) {
   return postJson('/api/purchases', input, isPurchase)
+}
+
+export function createSale(input: SaleInput) {
+  return postJson('/api/sales', input, isSaleDetail)
+}
+
+export function parseShortage(body: unknown): Shortage | null {
+  if (
+    !isRecord(body) ||
+    typeof body.detail !== 'string' ||
+    !isInteger(body.product_id) ||
+    typeof body.date !== 'string' ||
+    !isNonNegativeInteger(body.available) ||
+    !isInteger(body.requested) ||
+    body.requested < 1
+  ) {
+    return null
+  }
+  return {
+    detail: body.detail,
+    product_id: body.product_id,
+    date: body.date,
+    available: body.available,
+    requested: body.requested,
+  }
 }

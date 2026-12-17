@@ -24,11 +24,21 @@ import {
 import {
   ApiError,
   createPurchase,
+  createSale,
   fetchProducts,
-  type Purchase,
+  parseShortage,
+  type Expenses,
+  type Marketplace,
+  type Operation,
   type PurchaseInput,
+  type SaleInput,
 } from '@/lib/api'
-import { parseRublesToKopecks } from '@/lib/format'
+import {
+  formatDate,
+  formatMarketplace,
+  formatQuantity,
+  parseRublesToKopecks,
+} from '@/lib/format'
 import type { Period } from '@/lib/period'
 
 const queryOptions = {
@@ -38,14 +48,66 @@ const queryOptions = {
   refetchOnReconnect: false,
 }
 
-type FieldName = 'date' | 'product_id' | 'quantity' | 'unit_cost'
+type OperationKind = 'purchase' | 'sale'
+type ExpenseField = 'commission' | 'logistics' | 'advertising'
+type FieldName =
+  | 'date'
+  | 'product_id'
+  | 'quantity'
+  | 'price'
+  | 'marketplace'
+  | ExpenseField
 type FieldErrors = Partial<Record<FieldName, string>>
+type Submission =
+  | { kind: 'purchase'; input: PurchaseInput }
+  | { kind: 'sale'; input: SaleInput }
 
-const fieldLabels: Record<FieldName, string> = {
-  date: 'Укажите корректную дату',
-  product_id: 'Выберите товар из каталога',
-  quantity: 'Количество должно быть положительным целым числом',
-  unit_cost: 'Цена должна быть неотрицательным числом',
+const expenseFields: Array<{ key: ExpenseField; label: string }> = [
+  { key: 'commission', label: 'Комиссия' },
+  { key: 'logistics', label: 'Логистика' },
+  { key: 'advertising', label: 'Реклама' },
+]
+
+const serverFieldMap: Record<
+  string,
+  { field: FieldName; message: string }
+> = {
+  date: { field: 'date', message: 'Укажите корректную дату' },
+  product_id: { field: 'product_id', message: 'Выберите товар из каталога' },
+  quantity: {
+    field: 'quantity',
+    message: 'Количество должно быть положительным целым числом',
+  },
+  unit_cost: {
+    field: 'price',
+    message: 'Цена должна быть неотрицательным числом',
+  },
+  unit_price: {
+    field: 'price',
+    message: 'Цена должна быть неотрицательным числом',
+  },
+  marketplace: {
+    field: 'marketplace',
+    message: 'Выберите площадку товара',
+  },
+  commission: {
+    field: 'commission',
+    message: 'Расход должен быть неотрицательным числом',
+  },
+  logistics: {
+    field: 'logistics',
+    message: 'Расход должен быть неотрицательным числом',
+  },
+  advertising: {
+    field: 'advertising',
+    message: 'Расход должен быть неотрицательным числом',
+  },
+}
+
+const emptyExpenses: Record<ExpenseField, string> = {
+  commission: '',
+  logistics: '',
+  advertising: '',
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -57,14 +119,15 @@ function fieldErrorsFromResponse(body: unknown): FieldErrors {
   if (!isRecord(body) || !Array.isArray(body.detail)) return errors
   for (const issue of body.detail) {
     if (!isRecord(issue) || !Array.isArray(issue.loc)) continue
-    const field = [...issue.loc]
-      .reverse()
-      .find(
-        (part): part is FieldName =>
-          typeof part === 'string' && part in fieldLabels,
-      )
-    if (field && !errors[field]) {
-      errors[field] = fieldLabels[field]
+    for (const part of [...issue.loc].reverse()) {
+      if (typeof part !== 'string') continue
+      const mapping = serverFieldMap[part]
+      if (mapping) {
+        if (!errors[mapping.field]) {
+          errors[mapping.field] = mapping.message
+        }
+        break
+      }
     }
   }
   return errors
@@ -85,14 +148,18 @@ export function OperationDialog({
   onCreated,
 }: {
   period: Period
-  onCreated: (purchase: Purchase) => void
+  onCreated: (operation: Operation) => void
 }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [kind, setKind] = useState<OperationKind>('purchase')
   const [date, setDate] = useState('')
   const [productId, setProductId] = useState('')
+  const [marketplace, setMarketplace] = useState('')
   const [quantity, setQuantity] = useState('')
-  const [unitCost, setUnitCost] = useState('')
+  const [price, setPrice] = useState('')
+  const [expenseInputs, setExpenseInputs] =
+    useState<Record<ExpenseField, string>>(emptyExpenses)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
   const submittingRef = useRef(false)
@@ -104,12 +171,20 @@ export function OperationDialog({
     ...queryOptions,
   })
 
+  const selectedProduct = (products.data ?? []).find(
+    (product) => String(product.id) === productId,
+  )
+  const marketplaces = selectedProduct?.marketplaces ?? []
+
   const mutation = useMutation({
-    mutationFn: (input: PurchaseInput) => createPurchase(input),
-    onSuccess: (purchase) => {
+    mutationFn: (submission: Submission): Promise<Operation> =>
+      submission.kind === 'purchase'
+        ? createPurchase(submission.input)
+        : createSale(submission.input),
+    onSuccess: (operation) => {
       submittingRef.current = false
       invalidateOperationData(queryClient)
-      onCreated(purchase)
+      onCreated(operation)
       setOpen(false)
     },
     onError: (error) => {
@@ -122,6 +197,21 @@ export function OperationDialog({
             ? 'Проверьте отмеченные поля.'
             : 'Проверьте введённые данные.',
         )
+      } else if (error instanceof ApiError && error.status === 409) {
+        const shortage = parseShortage(error.body)
+        if (shortage) {
+          const product = (products.data ?? []).find(
+            (item) => item.id === shortage.product_id,
+          )
+          const name = product ? product.name : `Товар #${shortage.product_id}`
+          setSubmitError(
+            `Недостаточно товара ${name} на ${formatDate(shortage.date)}. Доступно ${formatQuantity(shortage.available)}, запрошено ${formatQuantity(shortage.requested)}.`,
+          )
+        } else {
+          setSubmitError(
+            'Недостаточно товара для продажи. Проверьте остаток на складе.',
+          )
+        }
       } else if (error instanceof ApiError && error.status === 404) {
         setSubmitError('Товар не найден. Обновите каталог и попробуйте ещё раз.')
       } else {
@@ -135,10 +225,13 @@ export function OperationDialog({
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen && submittingRef.current) return
     if (nextOpen) {
+      setKind('purchase')
       setDate(period.to || period.from || '')
       setProductId('')
+      setMarketplace('')
       setQuantity('')
-      setUnitCost('')
+      setPrice('')
+      setExpenseInputs(emptyExpenses)
       setFieldErrors({})
       setSubmitError(null)
       submittingRef.current = false
@@ -172,9 +265,31 @@ export function OperationDialog({
       errors.quantity = 'Введите целое количество'
     }
 
-    const kopecks = parseRublesToKopecks(unitCost)
+    const kopecks = parseRublesToKopecks(price)
     if (kopecks === null) {
-      errors.unit_cost = 'Введите цену в рублях, например 12,05'
+      errors.price = 'Введите цену в рублях, например 12,05'
+    }
+
+    let saleExpenses: Expenses | null = null
+    if (kind === 'sale') {
+      if (!marketplace) {
+        errors.marketplace = 'Выберите площадку товара'
+      }
+      const values = {} as Expenses
+      for (const { key } of expenseFields) {
+        const raw = expenseInputs[key].trim()
+        if (raw === '') {
+          values[key] = 0
+          continue
+        }
+        const amount = parseRublesToKopecks(expenseInputs[key])
+        if (amount === null) {
+          errors[key] = 'Введите сумму в рублях, например 12,05'
+        } else {
+          values[key] = amount
+        }
+      }
+      saleExpenses = values
     }
 
     if (Object.keys(errors).length > 0) {
@@ -187,12 +302,30 @@ export function OperationDialog({
     submittingRef.current = true
     setFieldErrors({})
     setSubmitError(null)
-    mutation.mutate({
-      date,
-      product_id: Number(productId),
-      quantity: parsedQuantity,
-      unit_cost: kopecks,
-    })
+
+    if (kind === 'purchase') {
+      mutation.mutate({
+        kind: 'purchase',
+        input: {
+          date,
+          product_id: Number(productId),
+          quantity: parsedQuantity,
+          unit_cost: kopecks,
+        },
+      })
+    } else {
+      mutation.mutate({
+        kind: 'sale',
+        input: {
+          date,
+          product_id: Number(productId),
+          marketplace: marketplace as Marketplace,
+          quantity: parsedQuantity,
+          unit_price: kopecks,
+          expenses: saleExpenses as Expenses,
+        },
+      })
+    }
   }
 
   return (
@@ -214,7 +347,16 @@ export function OperationDialog({
         <form className="grid gap-4" onSubmit={handleSubmit} noValidate>
           <div className="grid gap-2">
             <Label htmlFor="operation-kind">Тип операции</Label>
-            <Select value="purchase">
+            <Select
+              value={kind}
+              disabled={mutation.isPending}
+              onValueChange={(value) => {
+                if (value !== 'purchase' && value !== 'sale') return
+                setKind(value)
+                setFieldErrors({})
+                setSubmitError(null)
+              }}
+            >
               <SelectTrigger
                 id="operation-kind"
                 className="w-full"
@@ -224,6 +366,7 @@ export function OperationDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="purchase">Поступление</SelectItem>
+                <SelectItem value="sale">Продажа</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -256,6 +399,15 @@ export function OperationDialog({
               onValueChange={(value) => {
                 setProductId(value)
                 clearFieldError('product_id')
+                const product = (products.data ?? []).find(
+                  (item) => String(item.id) === value,
+                )
+                if (
+                  marketplace &&
+                  !product?.marketplaces.includes(marketplace as Marketplace)
+                ) {
+                  setMarketplace('')
+                }
               }}
             >
               <SelectTrigger
@@ -309,6 +461,57 @@ export function OperationDialog({
             )}
           </div>
 
+          {kind === 'sale' && (
+            <div className="grid gap-2">
+              <Label htmlFor="operation-marketplace">Площадка</Label>
+              <Select
+                value={marketplace}
+                disabled={
+                  !selectedProduct || products.isPending || products.isError
+                }
+                onValueChange={(value) => {
+                  setMarketplace(value)
+                  clearFieldError('marketplace')
+                }}
+              >
+                <SelectTrigger
+                  id="operation-marketplace"
+                  className="w-full"
+                  aria-label="Площадка"
+                  aria-invalid={fieldErrors.marketplace ? true : undefined}
+                  aria-describedby={
+                    fieldErrors.marketplace
+                      ? 'operation-marketplace-error'
+                      : undefined
+                  }
+                >
+                  <SelectValue
+                    placeholder={
+                      selectedProduct
+                        ? 'Выберите площадку'
+                        : 'Сначала выберите товар'
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {marketplaces.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {formatMarketplace(item)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {fieldErrors.marketplace && (
+                <p
+                  id="operation-marketplace-error"
+                  className="text-sm text-destructive"
+                >
+                  {fieldErrors.marketplace}
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="grid gap-2">
             <Label htmlFor="operation-quantity">Количество</Label>
             <Input
@@ -332,27 +535,68 @@ export function OperationDialog({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="operation-unit-cost">Цена за единицу</Label>
+            <Label htmlFor="operation-unit-price">Цена за единицу</Label>
             <Input
-              id="operation-unit-cost"
+              id="operation-unit-price"
               inputMode="decimal"
               placeholder="Например, 12,05"
-              value={unitCost}
-              aria-invalid={fieldErrors.unit_cost ? true : undefined}
+              value={price}
+              aria-invalid={fieldErrors.price ? true : undefined}
               aria-describedby={
-                fieldErrors.unit_cost ? 'operation-unit-cost-error' : undefined
+                fieldErrors.price ? 'operation-unit-price-error' : undefined
               }
               onChange={(event) => {
-                setUnitCost(event.target.value)
-                clearFieldError('unit_cost')
+                setPrice(event.target.value)
+                clearFieldError('price')
               }}
             />
-            {fieldErrors.unit_cost && (
-              <p id="operation-unit-cost-error" className="text-sm text-destructive">
-                {fieldErrors.unit_cost}
+            {fieldErrors.price && (
+              <p id="operation-unit-price-error" className="text-sm text-destructive">
+                {fieldErrors.price}
               </p>
             )}
           </div>
+
+          {kind === 'sale' && (
+            <fieldset className="grid gap-3">
+              <legend className="text-sm font-medium">
+                Расходы за всю продажу
+              </legend>
+              <p className="text-xs text-muted-foreground">
+                Суммы в рублях; пустые поля считаются нулевыми.
+              </p>
+              {expenseFields.map(({ key, label }) => (
+                <div key={key} className="grid gap-2">
+                  <Label htmlFor={`operation-${key}`}>{label}</Label>
+                  <Input
+                    id={`operation-${key}`}
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={expenseInputs[key]}
+                    aria-invalid={fieldErrors[key] ? true : undefined}
+                    aria-describedby={
+                      fieldErrors[key] ? `operation-${key}-error` : undefined
+                    }
+                    onChange={(event) => {
+                      setExpenseInputs((current) => ({
+                        ...current,
+                        [key]: event.target.value,
+                      }))
+                      clearFieldError(key)
+                    }}
+                  />
+                  {fieldErrors[key] && (
+                    <p
+                      id={`operation-${key}-error`}
+                      className="text-sm text-destructive"
+                    >
+                      {fieldErrors[key]}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </fieldset>
+          )}
 
           {submitError && (
             <p role="alert" className="text-sm text-destructive">
