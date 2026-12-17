@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -14,9 +14,10 @@ from app.database import (
     create_session_factory,
     initialize_database,
 )
-from app.schemas import InventoryItem, ProductOut
+from app.schemas import InventoryItem, ProductOut, SummaryOut
 from app.services.catalog import list_products as list_products_service
 from app.services.inventory import get_inventory as get_inventory_service
+from app.services.summary import get_summary as get_summary_service
 
 router = APIRouter(prefix="/api")
 
@@ -46,6 +47,26 @@ def list_products(session: SessionDep) -> list[dict]:
 @router.get("/inventory", response_model=list[InventoryItem], tags=["inventory"])
 def get_inventory(session: SessionDep, date_to: date | None = None) -> list[dict]:
     return get_inventory_service(session, date_to)
+
+
+@router.get("/analytics/summary", response_model=SummaryOut, tags=["analytics"])
+def get_summary(
+    session: SessionDep,
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> dict:
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(
+            status_code=422,
+            detail=[
+                {
+                    "loc": ["query", "date_to"],
+                    "msg": "date_to must not be earlier than date_from",
+                    "type": "value_error",
+                }
+            ],
+        )
+    return get_summary_service(session, date_from, date_to)
 
 
 def create_app() -> FastAPI:

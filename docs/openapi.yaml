@@ -3,7 +3,7 @@ info:
   title: EXPIM
   version: 0.1.0
   description: |
-    Целевой контракт прототипа. Реализованы GET /health, GET /products и GET /inventory.
+    Целевой контракт прототипа. Реализованы GET /health, GET /products, GET /inventory и GET /analytics/summary.
     Остальные операции запланированы и помечены x-implemented: false.
     Все денежные поля — целые копейки, проценты — десятичные строки с двумя знаками.
     Даты включительны. Без границ берётся вся история. Остатки считаются на конец периода.
@@ -51,7 +51,7 @@ paths:
   /analytics/summary:
     get:
       operationId: getSummary
-      x-implemented: false
+      x-implemented: true
       summary: Получить показатели за период и склад на конец периода
       parameters:
         - {$ref: '#/components/parameters/From'}
