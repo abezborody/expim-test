@@ -56,7 +56,6 @@ HTML-отчёты сохраняются в `apps/api/coverage/index.html` и `a
 
 - [Задание №1. Архитектура, связи таблиц и обоснование решений](docs/architecture.md)
 - [Задание №2. Макеты и сценарии интерфейса](docs/dashboard.md)
-- [Задание №3. Развитие и эксплуатация](docs/operations.md)
 - [Бизнес-правила](ASSUMPTIONS.md) и [критерии приёмки](SPEC.md)
 - [Контракт OpenAPI](docs/openapi.yaml)
 - [Правила разработки](AGENTS.md)
