@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
+import { ListFilter } from 'lucide-react'
+
 import { SalePanel } from '@/components/sale-panel'
 import { Button } from '@/components/ui/button'
 import {
@@ -213,13 +215,27 @@ export function JournalPage({
           >
             {metric ? `Продажи · ${metricLabel}` : 'Операции за период'}
           </h2>
-          <CardDescription>
-            {metric
-              ? `Показатель: ${metricLabel}`
-              : 'Поступления и продажи по датам'}
-          </CardDescription>
+          {!metric && <CardDescription>Поступления и продажи по датам</CardDescription>}
         </CardHeader>
-        <CardContent>
+        <CardContent className="grid gap-4">
+          {metric && (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-muted px-3 py-2 text-sm">
+              <div className="grid gap-1">
+                <p className="flex items-center gap-2 font-medium">
+                  <ListFilter aria-hidden="true" className="size-4 shrink-0" />
+                  Только продажи · {items.length} из {allItems.length} операций
+                </p>
+                {items.length > 0 && (
+                  <p className="text-muted-foreground">
+                    Откройте продажу, чтобы увидеть показатель «{metricLabel}» и его расчёт.
+                  </p>
+                )}
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <a href="#journal">Все операции</a>
+              </Button>
+            </div>
+          )}
           {items.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
               {salesOnly

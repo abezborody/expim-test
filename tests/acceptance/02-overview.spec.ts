@@ -162,6 +162,55 @@ test('shows the default period overview from the live API and expense categories
   await expectNoHorizontalOverflow(page)
 })
 
+test('labels the charts and opens a calendar from each date field', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Диаграммы за период' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Финансовый отчёт по товарам' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Диаграмма прибыли' }).locator('.recharts-pie-sector')).toHaveCount(2)
+  await expect(page.locator('.recharts-pie-sector')).toHaveCount(5)
+
+  const start = page.getByLabel('Начало периода', { exact: true })
+  const end = page.getByLabel('Конец периода', { exact: true })
+  const reset = page.getByRole('button', { name: 'Сбросить демо', exact: true })
+  await expect(page.getByText('Начало периода', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Конец периода', { exact: true })).toHaveCount(0)
+  const [startBox, endBox, resetBox] = await Promise.all(
+    [start, end, reset].map((control) => control.boundingBox()),
+  )
+  expect(startBox?.y).toBe(endBox?.y)
+  if (page.viewportSize()!.width >= 768) expect(startBox?.y).toBe(resetBox?.y)
+
+  await start.click()
+  const startCalendar = page.getByRole('dialog', { name: 'Календарь · Начало периода' })
+  await expect(startCalendar).toBeVisible()
+  await expectNoHorizontalOverflow(page)
+  await page.keyboard.press('Escape')
+  await expect(startCalendar).toBeHidden()
+  await expect(start).toBeFocused()
+
+  await start.press('Enter')
+  const startDay = startCalendar.getByRole('grid').getByRole('button').filter({ hasText: /^2$/ })
+  await startDay.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(startCalendar.getByRole('grid').getByRole('button').filter({ hasText: /^3$/ })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(startCalendar).toBeHidden()
+  await expect(start).toBeFocused()
+  await expect(start).toHaveValue('2026-12-03')
+  await expect(end).toHaveValue('2026-12-07')
+
+  await end.click()
+  const endCalendar = page.getByRole('dialog', { name: 'Календарь · Конец периода' })
+  await endCalendar.getByRole('grid').getByRole('button').filter({ hasText: /^4$/ }).click()
+  await expect(end).toHaveValue('2026-12-04')
+  await expect(page.getByText('За этот период продаж нет', { exact: true })).toBeVisible()
+
+  await end.press('Enter')
+  await endCalendar.getByRole('button', { name: 'Очистить дату' }).click()
+  await expect(end).toHaveValue('')
+  await expect(start).toHaveValue('2026-12-03')
+})
+
 test('shows zero-sales days 03 and 04 with closing stock and dashed percentages', async ({
   page,
   request,

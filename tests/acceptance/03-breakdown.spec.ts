@@ -225,6 +225,8 @@ test('shows SPEC product and marketplace rows, chart labels, summary total and k
   await expect(chart).toContainText('По площадкам')
   await expect(chart).toContainText('Ozon')
   await expect(chart.getByText(/^(WB|Wildberries)$/)).toBeVisible()
+  await expect(chart.locator('.recharts-pie-sector path').nth(0)).toHaveAttribute('fill', '#005BFF')
+  await expect(chart.locator('.recharts-pie-sector path').nth(1)).toHaveAttribute('fill', '#BC3D96')
   await expect(chart.getByText('1 410 ₽', { exact: true }).first()).toBeVisible()
   await expect(chart.getByText('200 ₽', { exact: true }).first()).toBeVisible()
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
@@ -360,6 +362,7 @@ test('shows empty groups for 03.12 while keeping closing stock visible', async (
   await expect
     .poll(() => breakdownQueries.at(-1))
     .toBe('?date_from=2026-12-03&date_to=2026-12-03&group_by=marketplace')
+  await expect(page.getByRole('columnheader', { name: 'Площадка', exact: true })).toBeVisible()
   await expect(bodyRows(page)).toHaveCount(0)
   expect(await footerCells(page)).toEqual([
     'Итого',

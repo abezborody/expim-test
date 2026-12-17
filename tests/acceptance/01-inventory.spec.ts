@@ -182,70 +182,56 @@ test('07.12 closing stock matches SPEC and changing start date keeps stock', asy
   await expect(productRow(page, 'Товар Б')).toContainText('3 шт.')
 })
 
-test('navigation menu works from the keyboard and Escape restores focus', async ({
-  page,
-}) => {
+test('navigation works from the keyboard and the desktop logo stays in place', async ({ page }) => {
   const width = page.viewportSize()?.width ?? 1280
   await page.goto('/#inventory')
   await expect(productRow(page, 'Товар А')).toBeVisible()
 
-  const trigger = page.getByRole('button', { name: 'Открыть меню', exact: true })
-  await trigger.focus()
-  await expect(trigger).toBeFocused()
-  await page.keyboard.press('Enter')
-
   if (width < 768) {
-    const sheet = page.locator('[data-sidebar="sidebar"][data-mobile="true"]')
-    await expect(sheet).toBeVisible()
-    await expect(sheet.getByRole('link', { name: 'Остатки' })).toBeVisible()
-    if (width === 390) {
-      await expect
-        .poll(async () => {
-          const boxes = await Promise.all(
-            ['Обзор', 'Журнал', 'Остатки'].map((name) =>
-              sheet.getByRole('link', { name, exact: true }).boundingBox(),
-            ),
-          )
-          if (boxes.some((box) => box === null)) return false
-          const [first] = boxes
-          const fitsWithoutTruncation = await Promise.all(
-            ['Обзор', 'Журнал', 'Остатки'].map((name) =>
-              sheet
-                .getByRole('link', { name, exact: true })
-                .evaluate((link) => {
-                  const label = link.querySelector('span:last-child')
-                  return (
-                    label === null ||
-                    label.scrollWidth <= label.clientWidth + 1
-                  )
-                }),
-            ),
-          )
-          return (
-            fitsWithoutTruncation.every(Boolean) &&
-            boxes.every(
-              (box) =>
-                box!.x >= 0 &&
-                box!.x + box!.width <= width &&
-                Math.abs(box!.y - first!.y) < 1,
-            )
-          )
-        })
-        .toBe(true)
-    }
-    const focusInside = await page.evaluate(() =>
-      Boolean(document.activeElement?.closest('[data-mobile="true"]')),
-    )
-    expect(focusInside).toBe(true)
+    const navigation = page.getByRole('navigation', { name: 'Основная навигация' })
+    await expect(navigation).toHaveCSS('position', 'fixed')
+    await expect(navigation).toHaveCSS('bottom', '0px')
+    await expect(navigation.getByRole('link')).toHaveCount(3)
+    const items = navigation.getByRole('listitem')
+    await expect(items).toHaveCount(4)
+    const addOperation = items.last().getByRole('button', { name: 'Добавить операцию' })
+    await expect(addOperation).toHaveAttribute('data-variant', 'ghost')
+    await expect(addOperation).toHaveText('Операция')
+    await addOperation.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Операция' })
+    await expect(dialog).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(sheet).toHaveCount(0)
-    await expect(trigger).toBeFocused()
-  } else {
-    const sidebar = page.locator('[data-slot="sidebar"]')
-    await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+    await expect(dialog).toBeHidden()
+    await expect(addOperation).toBeFocused()
+    await expect(navigation.getByRole('link', { name: 'Остатки' })).toHaveAttribute('aria-current', 'page')
+    const journal = navigation.getByRole('link', { name: 'Журнал' })
+    await journal.focus()
     await page.keyboard.press('Enter')
-    await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+    await expect(page.getByRole('heading', { name: 'Журнал', exact: true })).toBeVisible()
+    await expect(journal).toHaveAttribute('aria-current', 'page')
+    return
   }
+
+  const trigger = page.getByRole('button', { name: 'Открыть меню', exact: true })
+  const sidebar = page.locator('[data-slot="sidebar"]')
+  const addOperation = sidebar.getByRole('button', { name: 'Добавить операцию' })
+  await expect(addOperation).toHaveAttribute('data-variant', 'default')
+  const brand = sidebar.locator('[data-sidebar="header"]')
+  const mark = brand.getByText('E', { exact: true })
+  const name = brand.getByText('EXPIM', { exact: true })
+  const expandedMark = await mark.boundingBox()
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+  await expect(brand.locator('a, button')).toHaveCount(0)
+  await expect(name).toHaveCSS('position', 'absolute')
+  await expect(mark).toHaveCSS('width', '28px')
+  await expect(mark).toHaveCSS('height', '28px')
+  await expect(addOperation).toHaveCSS('width', '32px')
+  expect(await mark.boundingBox()).toEqual(expandedMark)
+  await page.keyboard.press('Enter')
+  await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+  await expect(name).toHaveCSS('position', 'static')
 })
 
 test('expands and collapses batches from the keyboard', async ({ page }) => {

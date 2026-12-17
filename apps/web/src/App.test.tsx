@@ -213,7 +213,7 @@ it('treats an invalid inventory payload as an error that can be retried', async 
   expect(await screen.findByText('Товар А')).toBeTruthy()
 })
 
-it('restores focus to the menu trigger when closing the mobile sidebar with Escape', async () => {
+it('marks the active page in the mobile bottom navigation', async () => {
   const user = userEvent.setup()
   useApiHandlers()
   const originalWidth = window.innerWidth
@@ -227,20 +227,12 @@ it('restores focus to the menu trigger when closing the mobile sidebar with Esca
     renderApp()
     await screen.findByText('Товар А')
 
-    const trigger = screen.getByRole('button', { name: 'Открыть меню' })
-    trigger.focus()
-    expect(document.activeElement).toBe(trigger)
-
+    const navigation = screen.getByRole('navigation', { name: 'Основная навигация' })
+    const link = within(navigation).getByRole('link', { name: 'Остатки' })
+    expect(link.getAttribute('aria-current')).toBe('page')
+    link.focus()
     await user.keyboard('{Enter}')
-    const sheet = await screen.findByRole('dialog')
-    expect(sheet.getAttribute('data-mobile')).toBe('true')
-    await waitFor(() =>
-      expect(document.activeElement?.closest('[data-mobile="true"]')).toBeTruthy(),
-    )
-
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(document.activeElement).toBe(trigger)
+    expect(document.activeElement).toBe(link)
   } finally {
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
@@ -302,12 +294,12 @@ it('closes the mobile navigation sheet after choosing a section', async () => {
     renderApp()
     await screen.findByText('Товар А')
 
-    await user.click(screen.getByRole('button', { name: 'Открыть меню' }))
-    const sheet = await screen.findByRole('dialog')
-    await user.click(within(sheet).getByRole('link', { name: 'Обзор' }))
+    const navigation = screen.getByRole('navigation', { name: 'Основная навигация' })
+    const link = within(navigation).getByRole('link', { name: 'Обзор' })
+    await user.click(link)
 
     expect(await screen.findByRole('heading', { name: 'Финансовый обзор' })).toBeTruthy()
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(link.getAttribute('aria-current')).toBe('page')
   } finally {
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,

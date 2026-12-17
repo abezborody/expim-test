@@ -71,34 +71,12 @@ async function setPeriod(page: Page, from: string, to: string): Promise<void> {
 }
 
 async function navigate(page: Page, name: string, hash: string): Promise<void> {
-  const width = page.viewportSize()?.width ?? 1280
-  if (width < 768) {
-    const trigger = page.getByRole('button', {
-      name: 'Открыть меню',
-      exact: true,
-    })
-    await trigger.click()
-    const sheet = page.locator(
-      '[data-sidebar="sidebar"][data-mobile="true"]',
-    )
-    await expect(sheet).toBeVisible()
-    await sheet.getByRole('link', { name, exact: true }).click()
-    await expect.poll(() => new URL(page.url()).hash).toBe(hash)
-    await expect(sheet).toHaveCount(0)
-  } else {
-    await page
-      .locator('[data-slot="sidebar"]')
-      .getByRole('link', { name, exact: true })
-      .click()
-    await expect.poll(() => new URL(page.url()).hash).toBe(hash)
-  }
+  await page.getByRole('link', { name, exact: true }).click()
+  await expect.poll(() => new URL(page.url()).hash).toBe(hash)
 }
 
 async function openResetDialog(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: 'Демо', exact: true }).click()
-  await page
-    .getByRole('menuitem', { name: 'Сбросить демоданные', exact: true })
-    .click()
+  await page.getByRole('button', { name: 'Сбросить демо', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   return dialog
@@ -150,6 +128,7 @@ test('financial indicators open the sales journal for the chosen metric and keep
     ).toBeVisible()
     await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-03')
     await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
+    await expect(page.getByText('Только продажи · 3 из 5 операций')).toBeVisible()
     const rows = bodyRows(page)
     await expect(rows).toHaveCount(3)
     await expect(rows.first()).toContainText('05.12.2026')
@@ -157,6 +136,11 @@ test('financial indicators open the sales journal for the chosen metric and keep
     await expect(page.getByRole('table')).not.toContainText('Поступление')
     await expect(page.getByRole('table')).not.toContainText('03.12.2026')
   }
+
+  await page.getByRole('link', { name: 'Все операции', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Журнал', exact: true })).toBeVisible()
+  await expect(bodyRows(page)).toHaveCount(5)
+  await expect(page.getByRole('table')).toContainText('Поступление')
 })
 
 test('group expansion lists only linked sales and opens the same panel as the journal', async ({
@@ -427,7 +411,7 @@ test('reset can be cancelled, keeps data on failure and restores baseline twice'
   ).toBeVisible()
   await dialog.getByRole('button', { name: 'Отмена', exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Демо', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Сбросить демо', exact: true })).toBeFocused()
   expect(resetRequests).toHaveLength(0)
   await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-02')
   await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-06')

@@ -5,7 +5,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from '@/components/ui/sidebar'
 
 export interface NavMainItem {
@@ -16,31 +15,20 @@ export interface NavMainItem {
 }
 
 export function NavMain({ items }: { items: NavMainItem[] }) {
-  const { isMobile, setOpenMobile } = useSidebar()
-
-  const handleNavigate = () => {
-    if (isMobile) setOpenMobile(false)
-  }
-
   return (
-    <SidebarGroup className={isMobile ? 'p-2' : undefined}>
+    <SidebarGroup>
       <SidebarGroupContent>
-        <SidebarMenu className={isMobile ? 'flex-row gap-1' : undefined}>
+        <SidebarMenu>
           {items.map((item) => (
-            <SidebarMenuItem
-              key={item.title}
-              className={isMobile ? 'min-w-0 flex-1' : undefined}
-            >
+            <SidebarMenuItem key={item.title}>
               <SidebarMenuButton
                 asChild
                 tooltip={item.title}
                 isActive={item.isActive}
-                className={isMobile ? 'justify-center gap-1 px-1.5' : undefined}
               >
                 <a
                   href={item.url}
                   aria-current={item.isActive ? 'page' : undefined}
-                  onClick={handleNavigate}
                 >
                   {item.icon && <item.icon />}
                   <span>{item.title}</span>

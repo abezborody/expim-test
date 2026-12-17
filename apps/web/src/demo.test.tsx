@@ -60,8 +60,7 @@ function renderApp(hash = '/') {
 }
 
 async function openResetDialog(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Демо' }))
-  await user.click(await screen.findByRole('menuitem', { name: 'Сбросить демоданные' }))
+  await user.click(screen.getByRole('button', { name: 'Сбросить демо' }))
   return screen.findByRole('dialog')
 }
 
@@ -100,7 +99,7 @@ it('warns about deleting added operations and cancel or Escape sends no reset re
   await user.keyboard('{Escape}')
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(resetCalls).toBe(0)
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Демо' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Сбросить демо' }))
   expect(screen.getByLabelText('Конец периода')).toHaveProperty('value', '2026-12-05')
 })
 

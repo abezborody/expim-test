@@ -76,7 +76,7 @@ it('adds a purchase parsing 12,05 rubles into 1205 kopecks and refreshes the ove
   renderApp()
   expect(await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')).toBeTruthy()
 
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Операция' }))
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   const user = await fillPurchase(dialog)
   await user.type(within(dialog).getByLabelText('Цена за единицу'), '12,05')
@@ -123,7 +123,7 @@ it('sends zero quantity, preserves input and highlights 422 field errors', async
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
     target: { value: '2026-12-02' },
@@ -185,7 +185,7 @@ it('blocks duplicate submissions while the purchase request is pending', async (
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
     target: { value: '2026-12-02' },
@@ -234,7 +234,7 @@ it('keeps entered values after a network failure and retries successfully', asyn
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
     target: { value: '2026-12-02' },
@@ -312,7 +312,7 @@ it('keeps the filter for an out-of-period purchase and opens its journal entry f
   expect(await screen.findByText('03.12.2026')).toBeTruthy()
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
     target: { value: '2026-11-30' },
@@ -496,7 +496,7 @@ it('refreshes journal, inventory and cached sale details after a purchase', asyn
   const operationsBeforePurchase = operationsCalls
   const inventoryBeforePurchase = inventoryCalls
 
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
     target: { value: '2026-12-02' },
@@ -544,7 +544,7 @@ it('closes the operation dialog with Escape and restores focus to the trigger', 
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  const trigger = screen.getByRole('button', { name: 'Операция' })
+  const trigger = screen.getByRole('button', { name: 'Добавить операцию' })
   trigger.focus()
   expect(document.activeElement).toBe(trigger)
   await user.keyboard('{Enter}')
@@ -570,7 +570,7 @@ it('rejects a ruble price with more than two fractional digits and preserves it'
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
     target: { value: '2026-12-02' },
@@ -605,7 +605,7 @@ it('shows a retryable catalog error inside the operation dialog', async () => {
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   expect(await within(dialog).findByText('Не удалось загрузить товары')).toBeTruthy()
   await user.click(within(dialog).getByRole('button', { name: 'Повторить' }))
@@ -664,7 +664,7 @@ it('creates a sale with marketplace and three expenses, treating blank expenses 
   renderApp()
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Операция' }))
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   const user = await selectSale(dialog)
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
@@ -708,7 +708,7 @@ it('offers only the marketplaces available for the selected product', async () =
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   await selectSale(dialog)
   await user.click(within(dialog).getByLabelText('Товар'))
@@ -743,7 +743,7 @@ it('shows the 409 shortage product, first problem sale date, requested and avail
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   await selectSale(dialog)
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
@@ -795,7 +795,7 @@ it('marks sale fields reported by a 422 response and preserves entered values', 
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   await selectSale(dialog)
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
@@ -848,7 +848,7 @@ it('blocks duplicate sale submissions and preserves sale fields after a network 
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   await selectSale(dialog)
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
@@ -914,7 +914,7 @@ it('marks a server safe-limit 422 field, shows a limit message and preserves ent
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
     target: { value: '2026-12-02' },
@@ -955,7 +955,7 @@ it('rejects a quantity above the safe integer limit locally and preserves fields
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   const dialog = await screen.findByRole('dialog')
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
     target: { value: '2026-12-02' },
@@ -994,7 +994,7 @@ it('fails immediately offline, keeps fields, closes with Escape and retries manu
   await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   let dialog = await screen.findByRole('dialog')
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
     target: { value: '2026-12-02' },
@@ -1028,7 +1028,7 @@ it('fails immediately offline, keeps fields, closes with Escape and retries manu
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(postCalls).toBe(1)
 
-  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить операцию' }))
   dialog = await screen.findByRole('dialog')
   fireEvent.change(within(dialog).getByLabelText('Дата'), {
     target: { value: '2026-12-02' },

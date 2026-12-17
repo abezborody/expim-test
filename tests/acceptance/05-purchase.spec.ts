@@ -181,7 +181,7 @@ async function proxyApiTo(
 }
 
 async function openOperationDialog(page: Page) {
-  const trigger = page.getByRole('button', { name: 'Операция', exact: true })
+  const trigger = page.getByRole('button', { name: 'Добавить операцию', exact: true })
   await trigger.focus()
   await expect(trigger).toBeFocused()
   await page.keyboard.press('Enter')

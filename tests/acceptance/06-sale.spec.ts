@@ -51,7 +51,7 @@ async function captureApiState(request: APIRequestContext) {
 }
 
 async function openOperationDialog(page: Page): Promise<Locator> {
-  const trigger = page.getByRole('button', { name: 'Операция', exact: true })
+  const trigger = page.getByRole('button', { name: 'Добавить операцию', exact: true })
   await trigger.focus()
   await expect(trigger).toBeFocused()
   await page.keyboard.press('Enter')
@@ -153,28 +153,10 @@ function inventoryRow(page: Page, name: string) {
 }
 
 async function navigateByKeyboard(page: Page, name: string) {
-  const width = page.viewportSize()?.width ?? 1280
-  if (width < 768) {
-    const menu = page.getByRole('button', {
-      name: 'Открыть меню',
-      exact: true,
-    })
-    await menu.focus()
-    await expect(menu).toBeFocused()
-    await page.keyboard.press('Enter')
-    const sheet = page.locator('[data-sidebar="sidebar"][data-mobile="true"]')
-    await expect(sheet).toBeVisible()
-    const link = sheet.getByRole('link', { name, exact: true })
-    await link.focus()
-    await expect(link).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(sheet).toHaveCount(0)
-  } else {
-    const link = page.getByRole('link', { name, exact: true })
-    await link.focus()
-    await expect(link).toBeFocused()
-    await page.keyboard.press('Enter')
-  }
+  const link = page.getByRole('link', { name, exact: true })
+  await link.focus()
+  await expect(link).toBeFocused()
+  await page.keyboard.press('Enter')
 }
 
 test('shows both real API shortage conflicts, preserves fields after a network failure and leaves data unchanged', async ({
@@ -265,7 +247,7 @@ test('shows both real API shortage conflicts, preserves fields after a network f
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(
-    page.getByRole('button', { name: 'Операция', exact: true }),
+    page.getByRole('button', { name: 'Добавить операцию', exact: true }),
   ).toBeFocused()
 })
 

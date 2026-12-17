@@ -1,16 +1,7 @@
 import { Fragment, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react'
-import {
-  Bar,
-  BarChart,
-  Cell,
-  LabelList,
-  ReferenceLine,
-  XAxis,
-  YAxis,
-  type LabelProps,
-} from 'recharts'
+import { Pie, PieChart } from 'recharts'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -24,7 +15,6 @@ import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-  type ChartConfig,
 } from '@/components/ui/chart'
 import { SalePanel } from '@/components/sale-panel'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -71,15 +61,18 @@ const expenseLabels = {
   advertising: 'Реклама',
 } as const
 
-const expenseChartConfig = {
-  commission: { label: expenseLabels.commission, color: 'var(--primary)' },
-  logistics: { label: expenseLabels.logistics, color: 'var(--primary)' },
-  advertising: { label: expenseLabels.advertising, color: 'var(--primary)' },
-} satisfies ChartConfig
+const chartColors = [
+  'var(--primary)',
+  'var(--success)',
+  'var(--color-sky-600)',
+  'var(--color-amber-600)',
+  'var(--color-violet-500)',
+]
 
-const profitChartConfig = {
-  profit: { label: 'Прибыль', color: 'var(--primary)' },
-} satisfies ChartConfig
+const marketplaceColors = {
+  ozon: '#005BFF',
+  wb: '#BC3D96',
+}
 
 type SortKey = 'profit' | 'expense_total' | 'margin_percent'
 type SortDirection = 'asc' | 'desc'
@@ -149,10 +142,10 @@ function SummaryCard({
 }) {
   const content = (
     <>
-      <div className="px-4 md:px-5">
+      <div>
         <div className="text-sm font-medium text-muted-foreground">{title}</div>
       </div>
-      <div className="px-4 md:px-5">
+      <div>
         <div className="text-2xl font-semibold tabular-nums">{value}</div>
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
           {details.map((detail) => (
@@ -196,187 +189,111 @@ function SummaryCard({
   )
 }
 
-function ExpenseChart({ summary }: { summary: Summary }) {
-  const data = (
-    [
-      ['commission', summary.expenses.commission],
-      ['logistics', summary.expenses.logistics],
-      ['advertising', summary.expenses.advertising],
-    ] as const
-  )
-    .map(([key, value], index) => ({
-      key,
-      name: expenseLabels[key],
-      value,
-      order: index,
-    }))
-    .sort((left, right) => right.value - left.value || left.order - right.order)
+interface ChartItem {
+  key: string
+  name: string
+  value: number
+  color?: string
+}
+
+function AmountPie({ items, emptyMessage }: { items: ChartItem[]; emptyMessage: string }) {
+  const data = items.map((item, index) => ({
+    ...item,
+    magnitude: Math.abs(item.value),
+    fill: item.color ?? chartColors[index % chartColors.length],
+  }))
+  const slices = data.filter((item) => item.magnitude > 0)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Расходы по категориям</CardTitle>
-        <CardDescription>За весь период</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ChartContainer
-          config={expenseChartConfig}
-          className="aspect-auto h-[220px] w-full"
-        >
-          <BarChart
-            data={data}
-            layout="vertical"
-            margin={{ top: 4, right: 88, bottom: 4, left: 0 }}
-            accessibilityLayer
-          >
-            <XAxis
-              type="number"
-              hide
-              domain={[0, (dataMax: number) => Math.max(dataMax, 1)]}
-            />
-            <YAxis
-              type="category"
-              dataKey="name"
-              width={92}
-              tickLine={false}
-              axisLine={false}
+    <>
+      {slices.length > 0 ? (
+        <ChartContainer config={{}} className="aspect-square w-full max-w-[200px] self-center">
+          <PieChart accessibilityLayer>
+            <Pie
+              data={slices}
+              dataKey="magnitude"
+              nameKey="name"
+              outerRadius="92%"
+              stroke="var(--card)"
+              isAnimationActive={false}
             />
             <ChartTooltip
               content={
                 <ChartTooltipContent
-                  formatter={(value) => formatMoney(Number(value))}
+                  hideLabel
+                  formatter={(_, name, item) => (
+                    <>
+                      <span>{name}</span>
+                      <span className="ml-auto tabular-nums">{formatMoney(item.payload.value)}</span>
+                    </>
+                  )}
                 />
               }
             />
-            <Bar dataKey="value" radius={4} maxBarSize={28} isAnimationActive={false}>
-              {data.map((item) => (
-                <Cell
-                  key={item.key}
-                  fill={
-                    expenseChartConfig[item.key as keyof typeof expenseChartConfig]
-                      .color
-                  }
-                />
-              ))}
-              <LabelList
-                dataKey="value"
-                position="right"
-                className="fill-foreground"
-                formatter={(value) => formatMoney(Number(value))}
-              />
-            </Bar>
-          </BarChart>
+          </PieChart>
         </ChartContainer>
+      ) : (
+        <p className="flex h-[200px] items-center justify-center text-sm text-muted-foreground">
+          {emptyMessage}
+        </p>
+      )}
+      {data.length > 0 && (
+        <ul className="grid gap-2 text-sm">
+          {data.map((item) => (
+            <li key={item.key} className="flex items-center gap-2">
+              <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.fill }} aria-hidden="true" />
+              <span className="min-w-0 wrap-anywhere">{item.name}</span>
+              <span className="ml-auto shrink-0 tabular-nums">{formatMoney(item.value)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
+function ExpenseChart({ summary }: { summary: Summary }) {
+  const items = (Object.keys(expenseLabels) as (keyof typeof expenseLabels)[])
+    .map((key) => ({ key, name: expenseLabels[key], value: summary.expenses[key] }))
+    .sort((left, right) => right.value - left.value)
+
+  return (
+    <Card>
+      <CardHeader>
+        <h3 className="font-semibold">Расходы по категориям</h3>
+        <CardDescription>За весь период</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <AmountPie items={items} emptyMessage="За этот период расходов нет" />
       </CardContent>
     </Card>
   )
 }
 
-function ProfitBarLabel(props: LabelProps) {
-  const value = Number(props.value)
-  if (!Number.isFinite(value)) return null
-  const x = Number(props.x ?? 0)
-  const y = Number(props.y ?? 0)
-  const width = Number(props.width ?? 0)
-  const height = Number(props.height ?? 0)
-  const isPositive = value >= 0
-  const labelX = isPositive ? x + Math.abs(width) + 8 : x - Math.abs(width) - 8
-  return (
-    <text
-      x={labelX}
-      y={y + height / 2}
-      textAnchor={isPositive ? 'start' : 'end'}
-      dominantBaseline="middle"
-      className="fill-foreground"
-      fontSize={12}
-    >
-      {formatMoney(value)}
-    </text>
-  )
-}
-
-function ProfitChart({
-  groups,
-  groupBy,
-}: {
-  groups: BreakdownGroup[]
-  groupBy: GroupBy
-}) {
-  const chartGroups = sortGroups(groups, { key: 'profit', direction: 'desc' })
-  const data = chartGroups.map((group) => ({
-    key: String(group.key),
+function ProfitChart({ groups, groupBy }: { groups: BreakdownGroup[]; groupBy: GroupBy }) {
+  const items = sortGroups(groups, DEFAULT_SORT).map((group) => ({
+    key: groupKey(group),
     name: group.name,
-    profit: group.metrics.profit,
+    value: group.metrics.profit,
+    color: groupBy === 'marketplace' && (group.key === 'ozon' || group.key === 'wb')
+      ? marketplaceColors[group.key]
+      : undefined,
   }))
-  const values = data.map((item) => item.profit)
-  const min = Math.min(0, ...values)
-  const max = Math.max(0, ...values)
-  const span = max - min
-  const padding = span > 0 ? span * 0.35 : 1
-  const domain: [number, number] = [
-    min < 0 ? min - padding : 0,
-    max > 0 ? max + padding : padding,
-  ]
-  const description = groupBy === 'product' ? 'По товарам' : 'По площадкам'
 
   return (
     <Card role="region" aria-label="Диаграмма прибыли">
       <CardHeader>
-        <CardTitle>Прибыль</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <h3 className="font-semibold">Прибыль</h3>
+        <CardDescription>
+          {groupBy === 'product' ? 'По товарам' : 'По площадкам'}
+          {items.some((item) => item.value < 0) && ' · Размер сектора по модулю суммы'}
+        </CardDescription>
       </CardHeader>
-      <CardContent>
-        {data.length === 0 ? (
-          <p className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
-            Нет данных за период
-          </p>
-        ) : (
-          <ChartContainer
-            config={profitChartConfig}
-            className="aspect-auto h-[220px] w-full"
-          >
-            <BarChart
-              data={data}
-              layout="vertical"
-              margin={{ top: 4, right: 4, bottom: 4, left: 0 }}
-              accessibilityLayer
-            >
-              <XAxis type="number" hide domain={domain} />
-              <YAxis
-                type="category"
-                dataKey="name"
-                width={92}
-                tickLine={false}
-                axisLine={false}
-              />
-              <ReferenceLine x={0} stroke="var(--border)" />
-              <ChartTooltip
-                content={
-                  <ChartTooltipContent
-                    formatter={(value) => formatMoney(Number(value))}
-                  />
-                }
-              />
-              <Bar
-                dataKey="profit"
-                radius={4}
-                maxBarSize={28}
-                minPointSize={1}
-                isAnimationActive={false}
-              >
-                {data.map((item) => (
-                  <Cell
-                    key={item.key}
-                    fill={
-                      item.profit < 0 ? 'var(--destructive)' : 'var(--primary)'
-                    }
-                  />
-                ))}
-                <LabelList dataKey="profit" content={ProfitBarLabel} />
-              </Bar>
-            </BarChart>
-          </ChartContainer>
-        )}
+      <CardContent className="flex flex-col gap-3">
+        <AmountPie
+          items={items}
+          emptyMessage={items.length ? 'Прибыль всех групп равна нулю' : 'Нет данных за период'}
+        />
       </CardContent>
     </Card>
   )
@@ -525,6 +442,12 @@ function BreakdownTable({
 
   return (
     <Card>
+      <CardHeader>
+        <h2 className="text-lg font-semibold">
+          {groupBy === 'product' ? 'Финансовый отчёт по товарам' : 'Финансовый отчёт по площадкам'}
+        </h2>
+        <CardDescription>Раскройте строку, чтобы посмотреть продажи.</CardDescription>
+      </CardHeader>
       <CardContent>
         <span className="sr-only" aria-live="polite">
           {`Сортировка: ${sortLabels[sort.key]}, ${directionLabels[sort.direction]}`}
@@ -824,6 +747,7 @@ export function OverviewPage({
         aria-label="Показатели за период"
         className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4"
       >
+        <h2 className="col-span-full text-lg font-semibold">Показатели за период</h2>
         <SummaryCard
           title="Прибыль"
           value={formatMoney(data.profit)}
@@ -863,18 +787,21 @@ export function OverviewPage({
         </Card>
       )}
 
-      <ToggleGroup
-        type="single"
-        value={groupBy}
-        onValueChange={(value) => {
-          if (value === 'product' || value === 'marketplace') setGroupBy(value)
-        }}
-        variant="outline"
-        aria-label="Группировка"
-      >
-        <ToggleGroupItem value="product">По товарам</ToggleGroupItem>
-        <ToggleGroupItem value="marketplace">По площадкам</ToggleGroupItem>
-      </ToggleGroup>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">Диаграммы за период</h2>
+        <ToggleGroup
+          type="single"
+          value={groupBy}
+          onValueChange={(value) => {
+            if (value === 'product' || value === 'marketplace') setGroupBy(value)
+          }}
+          variant="outline"
+          aria-label="Группировка"
+        >
+          <ToggleGroupItem value="product">По товарам</ToggleGroupItem>
+          <ToggleGroupItem value="marketplace">По площадкам</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
 
       {breakdown.isError ? (
         <Card>

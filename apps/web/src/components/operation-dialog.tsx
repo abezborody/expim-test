@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PlusIcon } from 'lucide-react'
 
@@ -40,6 +40,7 @@ import {
   parseRublesToKopecks,
 } from '@/lib/format'
 import type { Period } from '@/lib/period'
+import { cn } from '@/lib/utils'
 
 const queryOptions = {
   networkMode: 'always' as const,
@@ -147,12 +148,42 @@ function invalidateOperationData(queryClient: ReturnType<typeof useQueryClient>)
   ])
 }
 
+export function OperationTrigger({
+  mobile = false,
+  className,
+}: {
+  mobile?: boolean
+  className?: string
+}) {
+  return (
+    <DialogTrigger asChild>
+      <Button
+        type="button"
+        size="sm"
+        variant={mobile ? 'ghost' : 'default'}
+        aria-label="Добавить операцию"
+        className={cn(
+          !mobile && 'w-full justify-start group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
+          className,
+        )}
+      >
+        <PlusIcon aria-hidden="true" className={mobile ? 'size-5' : undefined} />
+        {mobile ? 'Операция' : (
+          <span className="group-data-[collapsible=icon]:sr-only">Добавить операцию</span>
+        )}
+      </Button>
+    </DialogTrigger>
+  )
+}
+
 export function OperationDialog({
   period,
   onCreated,
+  children,
 }: {
   period: Period
   onCreated: (operation: Operation) => void
+  children: ReactNode
 }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -337,12 +368,7 @@ export function OperationDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button size="sm">
-          <PlusIcon aria-hidden="true" />
-          Операция
-        </Button>
-      </DialogTrigger>
+      {children}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Операция</DialogTitle>

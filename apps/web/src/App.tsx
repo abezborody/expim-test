@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AppSidebar, type AppRoute } from '@/components/app-sidebar'
-import { DemoMenu } from '@/components/demo-menu'
+import { DemoReset } from '@/components/demo-reset'
 import { InventoryPage } from '@/components/inventory-page'
 import { JournalPage } from '@/components/journal-page'
 import { OperationDialog } from '@/components/operation-dialog'
@@ -57,6 +57,10 @@ export function App() {
   }
 
   const { route, journalMetric } = location
+  useEffect(() => {
+    document.documentElement.scrollTop = 0
+  }, [route, journalMetric])
+
   const title = {
     overview: 'Финансовый обзор',
     inventory: 'Остатки',
@@ -90,14 +94,15 @@ export function App() {
 
   return (
     <SidebarProvider>
-      <AppSidebar route={route} />
+      <OperationDialog period={period} onCreated={handleOperationCreated}>
+        <AppSidebar route={route} />
+      </OperationDialog>
       <SidebarInset>
         <SiteHeader title={title}>
           <PeriodPicker period={period} onChange={setPeriod} />
-          <OperationDialog period={period} onCreated={handleOperationCreated} />
-          <DemoMenu onReset={handleDemoReset} />
+          <DemoReset onReset={handleDemoReset} />
         </SiteHeader>
-        <div className="@container/main flex flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
+        <div className="@container/main flex flex-1 flex-col gap-4 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:gap-6 md:p-6">
           {outsideNotice && (
             <div
               role="status"
