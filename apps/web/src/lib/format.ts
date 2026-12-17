@@ -1,3 +1,5 @@
+import type { Marketplace } from './api'
+
 export function formatMoney(kopecks: number): string {
   const absolute = Math.abs(kopecks)
   const fractionDigits = absolute % 100 === 0 ? 0 : 2
@@ -20,7 +22,11 @@ export function formatDate(date: string): string {
   return `${day}.${month}.${year}`
 }
 
-export function formatPercent(percent: string | null): string {
-  if (percent === null) return '—'
-  return `${percent.replace(/^-/, '−').replace('.', ',')}%`
+export function formatPercent(value: string | null): string {
+  if (value === null) return '—'
+  return `${value.replace('-', '−').replace('.', ',')}%`
+}
+
+export function formatMarketplace(marketplace: Marketplace): string {
+  return marketplace === 'ozon' ? 'Ozon' : 'WB'
 }

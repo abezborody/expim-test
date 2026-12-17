@@ -29,7 +29,7 @@ export interface Expenses {
   advertising: number
 }
 
-export interface Summary {
+export interface Metrics {
   sold_quantity: number
   revenue: number
   cost: number
@@ -37,6 +37,9 @@ export interface Summary {
   expense_total: number
   profit: number
   margin_percent: string | null
+}
+
+export interface Summary extends Metrics {
   expense_percent: string | null
   stock_quantity: number
   stock_value: number
@@ -52,6 +55,33 @@ export class ApiError extends Error {
     this.status = status
     this.body = body
   }
+}
+
+export interface Purchase {
+  id: number
+  kind: 'purchase'
+  date: string
+  product_id: number
+  quantity: number
+  unit_cost: number
+}
+
+export interface Sale {
+  id: number
+  kind: 'sale'
+  date: string
+  product_id: number
+  marketplace: Marketplace
+  quantity: number
+  unit_price: number
+  expenses: Expenses
+}
+
+export type Operation = Purchase | Sale
+
+export interface SaleDetail extends Sale {
+  metrics: Metrics
+  allocations: BatchLine[]
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -82,7 +112,7 @@ function isExpenses(value: unknown): value is Expenses {
   )
 }
 
-function isSummary(value: unknown): value is Summary {
+function isMetrics(value: unknown): value is Metrics {
   return (
     isRecord(value) &&
     isNonNegativeInteger(value.sold_quantity) &&
@@ -91,7 +121,14 @@ function isSummary(value: unknown): value is Summary {
     isExpenses(value.expenses) &&
     isNonNegativeInteger(value.expense_total) &&
     isInteger(value.profit) &&
-    isPercent(value.margin_percent) &&
+    isPercent(value.margin_percent)
+  )
+}
+
+function isSummary(value: unknown): value is Summary {
+  return (
+    isRecord(value) &&
+    isMetrics(value) &&
     isPercent(value.expense_percent) &&
     isNonNegativeInteger(value.stock_quantity) &&
     isNonNegativeInteger(value.stock_value)
@@ -136,6 +173,47 @@ function isInventoryItem(value: unknown): value is InventoryItem {
   )
 }
 
+function isPurchase(value: unknown): value is Purchase {
+  return (
+    isRecord(value) &&
+    value.kind === 'purchase' &&
+    isInteger(value.id) &&
+    typeof value.date === 'string' &&
+    isInteger(value.product_id) &&
+    isInteger(value.quantity) &&
+    isInteger(value.unit_cost)
+  )
+}
+
+function isSale(value: unknown): value is Sale {
+  return (
+    isRecord(value) &&
+    value.kind === 'sale' &&
+    isInteger(value.id) &&
+    typeof value.date === 'string' &&
+    isInteger(value.product_id) &&
+    isMarketplace(value.marketplace) &&
+    isInteger(value.quantity) &&
+    isInteger(value.unit_price) &&
+    isExpenses(value.expenses)
+  )
+}
+
+function isOperation(value: unknown): value is Operation {
+  return isPurchase(value) || isSale(value)
+}
+
+function isSaleDetail(value: unknown): value is SaleDetail {
+  if (!isSale(value)) return false
+  const detail = value as Sale & Record<string, unknown>
+  return (
+    isMetrics(detail.metrics) &&
+    Array.isArray(detail.allocations) &&
+    detail.allocations.length > 0 &&
+    detail.allocations.every(isBatchLine)
+  )
+}
+
 async function getJson<T>(
   path: string,
   { signal }: { signal: AbortSignal },
@@ -167,6 +245,19 @@ function isInventoryList(value: unknown): value is InventoryItem[] {
   return Array.isArray(value) && value.every(isInventoryItem)
 }
 
+function isOperationList(value: unknown): value is Operation[] {
+  return Array.isArray(value) && value.every(isOperation)
+}
+
+function buildQuery(params: Record<string, string | undefined>): string {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value) query.set(key, value)
+  }
+  const encoded = query.toString()
+  return encoded ? `?${encoded}` : ''
+}
+
 export function fetchProducts(options: { signal: AbortSignal }) {
   return getJson('/api/products', options, isProductList)
 }
@@ -194,4 +285,17 @@ export function fetchSummary(
     options,
     isSummary,
   )
+}
+
+export function fetchOperations(
+  dateFrom: string,
+  dateTo: string,
+  options: { signal: AbortSignal },
+) {
+  const query = buildQuery({ date_from: dateFrom, date_to: dateTo })
+  return getJson(`/api/operations${query}`, options, isOperationList)
+}
+
+export function fetchSale(id: number, options: { signal: AbortSignal }) {
+  return getJson(`/api/sales/${id}`, options, isSaleDetail)
 }

@@ -1,4 +1,4 @@
-import { IconLayoutDashboard, IconPackage } from '@tabler/icons-react'
+import { IconLayoutDashboard, IconListDetails, IconPackage } from '@tabler/icons-react'
 import type * as React from 'react'
 
 import { NavMain } from '@/components/nav-main'
@@ -11,13 +11,18 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 
-export type AppRoute = 'overview' | 'inventory'
+export type AppRoute = 'overview' | 'inventory' | 'journal'
 
 const navMain = [
   {
     title: 'Обзор',
     url: '#overview',
     icon: IconLayoutDashboard,
+  },
+  {
+    title: 'Журнал',
+    url: '#journal',
+    icon: IconListDetails,
   },
   {
     title: 'Остатки',
