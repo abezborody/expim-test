@@ -4,6 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictInt
 
+from app.limits import MAX_SAFE_INTEGER
+
 Market = Literal["ozon", "wb"]
 PERCENT_PATTERN = r"^-?[0-9]+\.[0-9]{2}$"
 STRICT_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -22,85 +24,85 @@ StrictDate = Annotated[date, BeforeValidator(parse_strict_date)]
 
 
 class ProductOut(BaseModel):
-    id: int = Field(ge=1)
+    id: int = Field(ge=1, le=MAX_SAFE_INTEGER)
     sku: str
     name: str
     marketplaces: list[Market]
 
 
 class BatchLine(BaseModel):
-    batch_id: int = Field(ge=1)
+    batch_id: int = Field(ge=1, le=MAX_SAFE_INTEGER)
     date: date
-    quantity: int = Field(ge=1)
-    unit_cost: int = Field(ge=0)
-    value: int = Field(ge=0)
+    quantity: int = Field(ge=1, le=MAX_SAFE_INTEGER)
+    unit_cost: int = Field(ge=0, le=MAX_SAFE_INTEGER)
+    value: int = Field(ge=0, le=MAX_SAFE_INTEGER)
 
 
 class InventoryItem(BaseModel):
-    product_id: int = Field(ge=1)
-    quantity: int = Field(ge=1)
-    value: int = Field(ge=0)
-    average_unit_cost: int = Field(ge=0)
+    product_id: int = Field(ge=1, le=MAX_SAFE_INTEGER)
+    quantity: int = Field(ge=1, le=MAX_SAFE_INTEGER)
+    value: int = Field(ge=0, le=MAX_SAFE_INTEGER)
+    average_unit_cost: int = Field(ge=0, le=MAX_SAFE_INTEGER)
     batches: list[BatchLine]
 
 
 class Expenses(BaseModel):
-    commission: int = Field(ge=0)
-    logistics: int = Field(ge=0)
-    advertising: int = Field(ge=0)
+    commission: int = Field(ge=0, le=MAX_SAFE_INTEGER)
+    logistics: int = Field(ge=0, le=MAX_SAFE_INTEGER)
+    advertising: int = Field(ge=0, le=MAX_SAFE_INTEGER)
 
 
 class PurchaseInput(BaseModel):
     date: StrictDate
-    product_id: StrictInt = Field(ge=1)
-    quantity: StrictInt = Field(ge=1)
-    unit_cost: StrictInt = Field(ge=0)
+    product_id: StrictInt = Field(ge=1, le=MAX_SAFE_INTEGER)
+    quantity: StrictInt = Field(ge=1, le=MAX_SAFE_INTEGER)
+    unit_cost: StrictInt = Field(ge=0, le=MAX_SAFE_INTEGER)
 
 
 class ExpenseInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    commission: StrictInt = Field(default=0, ge=0)
-    logistics: StrictInt = Field(default=0, ge=0)
-    advertising: StrictInt = Field(default=0, ge=0)
+    commission: StrictInt = Field(default=0, ge=0, le=MAX_SAFE_INTEGER)
+    logistics: StrictInt = Field(default=0, ge=0, le=MAX_SAFE_INTEGER)
+    advertising: StrictInt = Field(default=0, ge=0, le=MAX_SAFE_INTEGER)
 
 
 class SaleInput(BaseModel):
     date: StrictDate
-    product_id: StrictInt = Field(ge=1)
-    quantity: StrictInt = Field(ge=1)
+    product_id: StrictInt = Field(ge=1, le=MAX_SAFE_INTEGER)
+    quantity: StrictInt = Field(ge=1, le=MAX_SAFE_INTEGER)
     marketplace: Market
-    unit_price: StrictInt = Field(ge=0)
+    unit_price: StrictInt = Field(ge=0, le=MAX_SAFE_INTEGER)
     expenses: ExpenseInput = Field(default_factory=ExpenseInput)
 
 
 class PurchaseOut(BaseModel):
-    id: int = Field(ge=1)
+    id: int = Field(ge=1, le=MAX_SAFE_INTEGER)
     kind: Literal["purchase"]
     date: date
-    product_id: int = Field(ge=1)
-    quantity: int = Field(ge=1)
-    unit_cost: int = Field(ge=0)
+    product_id: int = Field(ge=1, le=MAX_SAFE_INTEGER)
+    quantity: int = Field(ge=1, le=MAX_SAFE_INTEGER)
+    unit_cost: int = Field(ge=0, le=MAX_SAFE_INTEGER)
 
 
 class SaleOut(BaseModel):
-    id: int = Field(ge=1)
+    id: int = Field(ge=1, le=MAX_SAFE_INTEGER)
     kind: Literal["sale"]
     date: date
-    product_id: int = Field(ge=1)
+    product_id: int = Field(ge=1, le=MAX_SAFE_INTEGER)
     marketplace: Market
-    quantity: int = Field(ge=1)
-    unit_price: int = Field(ge=0)
+    quantity: int = Field(ge=1, le=MAX_SAFE_INTEGER)
+    unit_price: int = Field(ge=0, le=MAX_SAFE_INTEGER)
     expenses: Expenses
 
 
 class Metrics(BaseModel):
-    sold_quantity: int = Field(ge=0)
-    revenue: int = Field(ge=0)
-    cost: int = Field(ge=0)
+    sold_quantity: int = Field(ge=0, le=MAX_SAFE_INTEGER)
+    revenue: int = Field(ge=0, le=MAX_SAFE_INTEGER)
+    cost: int = Field(ge=0, le=MAX_SAFE_INTEGER)
     expenses: Expenses
-    expense_total: int = Field(ge=0)
-    profit: int
+    expense_total: int = Field(ge=0, le=MAX_SAFE_INTEGER)
+    profit: int = Field(ge=-MAX_SAFE_INTEGER, le=MAX_SAFE_INTEGER)
     margin_percent: str | None = Field(pattern=PERCENT_PATTERN)
 
 
@@ -110,8 +112,8 @@ class SaleDetailOut(SaleOut):
 
 
 class SummaryOut(Metrics):
-    stock_quantity: int = Field(ge=0)
-    stock_value: int = Field(ge=0)
+    stock_quantity: int = Field(ge=0, le=MAX_SAFE_INTEGER)
+    stock_value: int = Field(ge=0, le=MAX_SAFE_INTEGER)
     expense_percent: str | None = Field(pattern=PERCENT_PATTERN)
 
 

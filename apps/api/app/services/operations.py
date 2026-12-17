@@ -11,6 +11,7 @@ from app.fifo import (
     SaleEvent,
     allocate_fifo,
 )
+from app.limits import MAX_SAFE_INTEGER
 from app.models import (
     Expense,
     Marketplace,
@@ -23,6 +24,14 @@ from app.models import (
 from app.services.summary import percent
 
 EXPENSE_CATEGORIES = ("commission", "logistics", "advertising")
+
+
+class OperationValidationError(Exception):
+    def __init__(self, loc: list[str], message: str):
+        self.loc = loc
+        self.message = message
+        self.error_type = "safe_integer_limit"
+        super().__init__(message)
 
 
 class ShortageError(Exception):
@@ -46,6 +55,41 @@ class ShortageError(Exception):
             f"Доступно {available} шт., запрошено {requested} шт."
         )
         super().__init__(self.detail)
+
+
+def _existing_totals(session: Session) -> dict[str, int]:
+    purchase_cost = 0
+    purchase_quantity = 0
+    for quantity, unit_cost in session.execute(
+        select(PurchaseBatch.quantity, PurchaseBatch.unit_cost)
+    ):
+        purchase_cost += quantity * unit_cost
+        purchase_quantity += quantity
+
+    revenue = 0
+    sale_quantity = 0
+    for quantity, unit_price in session.execute(
+        select(Sale.quantity, Sale.unit_price)
+    ):
+        revenue += quantity * unit_price
+        sale_quantity += quantity
+
+    expenses = 0
+    for amount in session.scalars(select(Expense.amount)):
+        expenses += amount
+
+    return {
+        "purchase_cost": purchase_cost,
+        "purchase_quantity": purchase_quantity,
+        "revenue": revenue,
+        "sale_quantity": sale_quantity,
+        "expenses": expenses,
+    }
+
+
+def _require_safe(value: int, loc: list[str], message: str) -> None:
+    if value < -MAX_SAFE_INTEGER or value > MAX_SAFE_INTEGER:
+        raise OperationValidationError(loc, message)
 
 
 def _require_product(session: Session, product_id: int) -> Product:
@@ -152,6 +196,35 @@ def add_purchase(
         raise ValueError("quantity must be positive")
     if unit_cost < 0:
         raise ValueError("unit_cost must be nonnegative")
+    if product_id > MAX_SAFE_INTEGER:
+        raise OperationValidationError(
+            ["body", "product_id"], "product_id exceeds safe integer limit"
+        )
+    if quantity > MAX_SAFE_INTEGER:
+        raise OperationValidationError(
+            ["body", "quantity"], "quantity exceeds safe integer limit"
+        )
+    if unit_cost > MAX_SAFE_INTEGER:
+        raise OperationValidationError(
+            ["body", "unit_cost"], "unit_cost exceeds safe integer limit"
+        )
+    totals = _existing_totals(session)
+    _require_safe(
+        totals["purchase_quantity"] + quantity,
+        ["body", "quantity"],
+        "Cumulative purchase quantity exceeds safe integer limit",
+    )
+    purchase_cost = quantity * unit_cost
+    _require_safe(
+        totals["purchase_cost"] + purchase_cost,
+        ["body", "unit_cost"],
+        "Cumulative purchase cost exceeds safe integer limit",
+    )
+    _require_safe(
+        totals["purchase_cost"] + purchase_cost + totals["expenses"],
+        ["body", "unit_cost"],
+        "Combined purchase cost and expenses exceed safe integer limit",
+    )
     batch = PurchaseBatch(
         product_id=product_id,
         date=date,
@@ -187,6 +260,46 @@ def add_sale(
         if amount < 0:
             raise ValueError(f"{category} expense must be nonnegative")
         expense_values[category] = amount
+
+    if product_id > MAX_SAFE_INTEGER:
+        raise OperationValidationError(
+            ["body", "product_id"], "product_id exceeds safe integer limit"
+        )
+    if quantity > MAX_SAFE_INTEGER:
+        raise OperationValidationError(
+            ["body", "quantity"], "quantity exceeds safe integer limit"
+        )
+    if unit_price > MAX_SAFE_INTEGER:
+        raise OperationValidationError(
+            ["body", "unit_price"], "unit_price exceeds safe integer limit"
+        )
+    for category in EXPENSE_CATEGORIES:
+        if expense_values[category] > MAX_SAFE_INTEGER:
+            raise OperationValidationError(
+                ["body", "expenses", category],
+                f"{category} expense exceeds safe integer limit",
+            )
+
+    totals = _existing_totals(session)
+    _require_safe(
+        totals["sale_quantity"] + quantity,
+        ["body", "quantity"],
+        "Cumulative sale quantity exceeds safe integer limit",
+    )
+    revenue = quantity * unit_price
+    _require_safe(
+        totals["revenue"] + revenue,
+        ["body", "unit_price"],
+        "Cumulative revenue exceeds safe integer limit",
+    )
+    combined = totals["purchase_cost"] + totals["expenses"]
+    for category in EXPENSE_CATEGORIES:
+        combined += expense_values[category]
+        _require_safe(
+            combined,
+            ["body", "expenses", category],
+            "Combined cost and expenses exceed safe integer limit",
+        )
 
     sale = Sale(
         marketplace_product_id=card.id,

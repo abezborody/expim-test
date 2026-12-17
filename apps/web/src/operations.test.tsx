@@ -883,3 +883,90 @@ it('blocks duplicate sale submissions and preserves sale fields after a network 
     expenses: { commission: 0, logistics: 0, advertising: 5000 },
   })
 })
+
+it('marks a server safe-limit 422 field, shows a limit message and preserves entered values', async () => {
+  let postCalls = 0
+  server.use(
+    http.get('/api/products', () => HttpResponse.json(products)),
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.post('/api/purchases', () => {
+      postCalls += 1
+      return HttpResponse.json(
+        {
+          detail: [
+            {
+              loc: ['body', 'unit_cost'],
+              msg: 'Cumulative purchase cost exceeds safe integer limit',
+              type: 'safe_integer_limit',
+            },
+          ],
+        },
+        { status: 422 },
+      )
+    }),
+  )
+
+  renderApp()
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
+
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByLabelText('Дата'), {
+    target: { value: '2026-12-02' },
+  })
+  await user.click(within(dialog).getByLabelText('Товар'))
+  await user.click(await screen.findByRole('option', { name: 'Товар А' }))
+  fireEvent.change(within(dialog).getByLabelText('Количество'), {
+    target: { value: '3000000001' },
+  })
+  fireEvent.change(within(dialog).getByLabelText('Цена за единицу'), {
+    target: { value: '40000000,01' },
+  })
+  await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
+
+  const price = within(dialog).getByLabelText('Цена за единицу') as HTMLInputElement
+  await waitFor(() => expect(price.getAttribute('aria-invalid')).toBe('true'))
+  expect(price.value).toBe('40000000,01')
+  expect(
+    (within(dialog).getByLabelText('Количество') as HTMLInputElement).value,
+  ).toBe('3000000001')
+  expect(within(dialog).getByText('Слишком большое значение')).toBeTruthy()
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(postCalls).toBe(1)
+})
+
+it('rejects a quantity above the safe integer limit locally and preserves fields', async () => {
+  let postCalls = 0
+  server.use(
+    http.get('/api/products', () => HttpResponse.json(products)),
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.post('/api/purchases', () => {
+      postCalls += 1
+      return HttpResponse.json({}, { status: 201 })
+    }),
+  )
+
+  renderApp()
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
+
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByLabelText('Дата'), {
+    target: { value: '2026-12-02' },
+  })
+  await user.click(within(dialog).getByLabelText('Товар'))
+  await user.click(await screen.findByRole('option', { name: 'Товар А' }))
+  const quantity = within(dialog).getByLabelText('Количество') as HTMLInputElement
+  fireEvent.change(quantity, { target: { value: '9007199254740992' } })
+  fireEvent.change(within(dialog).getByLabelText('Цена за единицу'), {
+    target: { value: '1' },
+  })
+  await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
+
+  await waitFor(() => expect(quantity.getAttribute('aria-invalid')).toBe('true'))
+  expect(quantity.value).toBe('9007199254740992')
+  expect(within(dialog).getByText('Слишком большое значение')).toBeTruthy()
+  expect(postCalls).toBe(0)
+})

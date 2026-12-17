@@ -119,12 +119,16 @@ function fieldErrorsFromResponse(body: unknown): FieldErrors {
   if (!isRecord(body) || !Array.isArray(body.detail)) return errors
   for (const issue of body.detail) {
     if (!isRecord(issue) || !Array.isArray(issue.loc)) continue
+    const limitError =
+      issue.type === 'less_than_equal' || issue.type === 'safe_integer_limit'
     for (const part of [...issue.loc].reverse()) {
       if (typeof part !== 'string') continue
       const mapping = serverFieldMap[part]
       if (mapping) {
         if (!errors[mapping.field]) {
-          errors[mapping.field] = mapping.message
+          errors[mapping.field] = limitError
+            ? 'Слишком большое значение'
+            : mapping.message
         }
         break
       }
@@ -261,8 +265,10 @@ export function OperationDialog({
     const parsedQuantity = /^-?\d+$/.test(quantityText)
       ? Number(quantityText)
       : Number.NaN
-    if (!Number.isSafeInteger(parsedQuantity)) {
+    if (!/^-?\d+$/.test(quantityText)) {
       errors.quantity = 'Введите целое количество'
+    } else if (!Number.isSafeInteger(parsedQuantity)) {
+      errors.quantity = 'Слишком большое значение'
     }
 
     const kopecks = parseRublesToKopecks(price)

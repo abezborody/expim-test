@@ -14,6 +14,7 @@ from app.database import (
     create_session_factory,
     initialize_database,
 )
+from app.limits import MAX_SAFE_INTEGER
 from app.schemas import (
     BreakdownGroup,
     InventoryItem,
@@ -30,7 +31,7 @@ from app.services.breakdown import get_breakdown as get_breakdown_service
 from app.services.catalog import list_products as list_products_service
 from app.services.demo import reset_demo as reset_demo_service
 from app.services.inventory import get_inventory as get_inventory_service
-from app.services.operations import ShortageError
+from app.services.operations import OperationValidationError, ShortageError
 from app.services.operations import add_purchase as add_purchase_service
 from app.services.operations import add_sale as add_sale_service
 from app.services.operations import get_sale as get_sale_service
@@ -55,6 +56,19 @@ def get_session(request: Request) -> Iterator[Session]:
 
 
 SessionDep = Annotated[Session, Depends(get_session)]
+
+
+def validation_exception(error: OperationValidationError) -> HTTPException:
+    return HTTPException(
+        status_code=422,
+        detail=[
+            {
+                "loc": error.loc,
+                "msg": error.message,
+                "type": error.error_type,
+            }
+        ],
+    )
 
 
 @router.get("/products", response_model=list[ProductOut], tags=["catalog"])
@@ -139,6 +153,8 @@ def add_purchase(payload: PurchaseInput, session: SessionDep) -> dict:
                 "quantity": batch.quantity,
                 "unit_cost": batch.unit_cost,
             }
+    except OperationValidationError as error:
+        raise validation_exception(error) from error
     except LookupError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     return result
@@ -160,6 +176,8 @@ def add_sale(payload: SaleInput, session: SessionDep) -> dict | JSONResponse:
                 expenses=payload.expenses.model_dump(),
             )
             result = get_sale_service(session, sale.id)
+    except OperationValidationError as error:
+        raise validation_exception(error) from error
     except LookupError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     except ShortageError as error:
@@ -186,7 +204,9 @@ def reset_demo(session: SessionDep) -> Response:
 
 
 @router.get("/sales/{id}", response_model=SaleDetailOut, tags=["sales"])
-def get_sale(session: SessionDep, id: Annotated[int, Path(ge=1)]) -> dict:
+def get_sale(
+    session: SessionDep, id: Annotated[int, Path(ge=1, le=MAX_SAFE_INTEGER)]
+) -> dict:
     try:
         return get_sale_service(session, id)
     except LookupError as error:
