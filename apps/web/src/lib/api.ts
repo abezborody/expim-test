@@ -1,3 +1,5 @@
+import type { Period } from './period'
+
 export type Marketplace = 'ozon' | 'wb'
 
 export interface Product {
@@ -262,27 +264,40 @@ function isSaleDetail(value: unknown): value is SaleDetail {
   )
 }
 
+async function readResponseBody(response: Response): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
+async function request(path: string, init: RequestInit): Promise<Response> {
+  const response = await fetch(path, init)
+  if (!response.ok) {
+    throw new ApiError(response.status, await readResponseBody(response))
+  }
+  return response
+}
+
+async function parseJson<T>(
+  response: Response,
+  validate: (value: unknown) => value is T,
+): Promise<T> {
+  const data: unknown = await response.json()
+  if (!validate(data)) throw new Error('Некорректный ответ API')
+  return data
+}
+
 async function getJson<T>(
   path: string,
   { signal }: { signal: AbortSignal },
   validate: (value: unknown) => value is T,
 ): Promise<T> {
-  const response = await fetch(path, {
+  const response = await request(path, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
   })
-  if (!response.ok) {
-    let body: unknown = null
-    try {
-      body = await response.json()
-    } catch {
-      body = null
-    }
-    throw new ApiError(response.status, body)
-  }
-
-  const data: unknown = await response.json()
-  if (!validate(data)) throw new Error('Некорректный ответ API')
-  return data
+  return parseJson(response, validate)
 }
 
 async function postJson<T>(
@@ -290,25 +305,13 @@ async function postJson<T>(
   body: unknown,
   validate: (value: unknown) => value is T,
 ): Promise<T> {
-  const response = await fetch(path, {
+  const response = await request(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(5000),
   })
-  if (!response.ok) {
-    let payload: unknown = null
-    try {
-      payload = await response.json()
-    } catch {
-      payload = null
-    }
-    throw new ApiError(response.status, payload)
-  }
-
-  const data: unknown = await response.json()
-  if (!validate(data)) throw new Error('Некорректный ответ API')
-  return data
+  return parseJson(response, validate)
 }
 
 function isProductList(value: unknown): value is Product[] {
@@ -344,29 +347,20 @@ export function fetchInventory(
   dateTo: string | undefined,
   options: { signal: AbortSignal },
 ) {
-  const query = new URLSearchParams()
-  if (dateTo) query.set('date_to', dateTo)
-  const search = query.toString()
-  return getJson(`/api/inventory${search ? `?${search}` : ''}`, options, isInventoryList)
+  const query = buildQuery({ date_to: dateTo })
+  return getJson(`/api/inventory${query}`, options, isInventoryList)
 }
 
-export function fetchSummary(
-  period: { from: string; to: string },
-  options: { signal: AbortSignal },
-) {
-  const query = new URLSearchParams()
-  if (period.from) query.set('date_from', period.from)
-  if (period.to) query.set('date_to', period.to)
-  const search = query.toString()
-  return getJson(
-    `/api/analytics/summary${search ? `?${search}` : ''}`,
-    options,
-    isSummary,
-  )
+export function fetchSummary(period: Period, options: { signal: AbortSignal }) {
+  const query = buildQuery({
+    date_from: period.from,
+    date_to: period.to,
+  })
+  return getJson(`/api/analytics/summary${query}`, options, isSummary)
 }
 
 export function fetchBreakdown(
-  period: { from: string; to: string },
+  period: Period,
   groupBy: GroupBy,
   options: { signal: AbortSignal },
 ) {
@@ -421,17 +415,11 @@ export function parseShortage(body: unknown): Shortage | null {
 }
 
 export async function resetDemo(): Promise<void> {
-  const response = await fetch('/api/demo/reset', {
+  const response = await request('/api/demo/reset', {
     method: 'POST',
     signal: AbortSignal.timeout(5000),
   })
   if (response.status !== 204) {
-    let body: unknown = null
-    try {
-      body = await response.json()
-    } catch {
-      body = null
-    }
-    throw new ApiError(response.status, body)
+    throw new ApiError(response.status, await readResponseBody(response))
   }
 }
