@@ -3,9 +3,10 @@ info:
   title: EXPIM
   version: 0.1.0
   description: |
-    Целевой контракт прототипа. Реализованы GET /health, GET /products, GET /inventory,
-    GET /analytics/summary, GET /analytics/breakdown, GET /operations, GET /sales/{id},
-    POST /purchases, POST /sales и POST /demo/reset.
+    Контракт прототипа. Все десять операций реализованы и помечены x-implemented: true:
+    GET /health, GET /products, GET /inventory, GET /analytics/summary,
+    GET /analytics/breakdown, GET /operations, GET /sales/{id}, POST /purchases,
+    POST /sales и POST /demo/reset.
     Все денежные поля — целые копейки, проценты — десятичные строки с двумя знаками.
     Даты включительны. Без границ берётся вся история. Остатки считаются на конец периода.
     Списание FIFO охватывает всю историю до фильтрации.
@@ -231,7 +232,7 @@ paths:
                   available: {type: integer, minimum: 0}
                   requested: {$ref: '#/components/schemas/Quantity'}
               example:
-                detail: Недостаточно товара А на 07.12. Доступно 1 шт., запрошено 3 шт.
+                detail: Недостаточно товара Товар А на 07.12. Доступно 1 шт., запрошено 3 шт.
                 product_id: 1
                 date: '2026-12-07'
                 available: 1
