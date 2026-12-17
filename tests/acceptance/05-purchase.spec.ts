@@ -241,12 +241,12 @@ async function fillPurchaseForm(
 
 async function navigateTo(
   page: Page,
-  hash: '#overview' | '#journal' | '#inventory',
+  path: '/' | '/journal' | '/inventory',
+  linkName: string,
   heading: string,
 ): Promise<void> {
-  await page.evaluate((target) => {
-    window.location.hash = target
-  }, hash)
+  await page.getByRole('link', { name: linkName, exact: true }).click()
+  await expect.poll(() => new URL(page.url()).pathname).toBe(path)
   await expect(
     page.getByRole('heading', { name: heading, level: 1 }),
   ).toBeVisible()
@@ -322,7 +322,7 @@ test('backdated purchase refreshes cached sale, overview, inventory and journal 
         .filter({ hasText: 'Товар А' }),
     ).toContainText('850 ₽')
 
-    await navigateTo(page, '#journal', 'Журнал')
+    await navigateTo(page, '/journal', 'Операции', 'Журнал')
     await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(6)
     const initialSale = await openSalePanel(page, '05.12.2026')
     for (const text of [
@@ -346,7 +346,7 @@ test('backdated purchase refreshes cached sale, overview, inventory and journal 
     await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-01')
     await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
 
-    await navigateTo(page, '#inventory', 'Остатки')
+    await navigateTo(page, '/inventory', 'Остатки', 'Остатки')
     await expect(page.getByText('на 07.12.2026')).toBeVisible()
     await expect(productRow(page, 'Товар А')).toContainText('1 шт.')
     await expect(productRow(page, 'Товар А')).toContainText('1 000 ₽')
@@ -412,7 +412,7 @@ test('backdated purchase refreshes cached sale, overview, inventory and journal 
     await expect(batches).not.toContainText('01.12.2026')
     await expect(batches).not.toContainText('30.11.2026')
 
-    await navigateTo(page, '#overview', 'Финансовый обзор')
+    await navigateTo(page, '/', 'Обзор', 'Финансовый обзор')
     await expect(metrics.getByText('2 110 ₽', { exact: true })).toBeVisible()
     await expect(page.getByRole('group', { name: 'Маржинальность' }).getByText('30,58%', { exact: true })).toBeVisible()
     await expect(
@@ -455,7 +455,7 @@ test('backdated purchase refreshes cached sale, overview, inventory and journal 
     await expect(updatedWb).toContainText('200 ₽')
     await expect(updatedWb).toContainText('13,33%')
 
-    await navigateTo(page, '#journal', 'Журнал')
+    await navigateTo(page, '/journal', 'Операции', 'Журнал')
     await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-01')
     await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
     await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(6)
@@ -501,6 +501,10 @@ test('backdated purchase refreshes cached sale, overview, inventory and journal 
     await expect(
       page.getByRole('heading', { name: 'Журнал', level: 1 }),
     ).toBeVisible()
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/journal')
+    const showInJournalUrl = new URL(page.url())
+    expect(showInJournalUrl.searchParams.get('from')).toBe('2026-11-30')
+    expect(showInJournalUrl.searchParams.get('to')).toBe('2026-12-07')
     const journalRows = page.getByRole('table').locator('tbody tr')
     await expect(journalRows).toHaveCount(7)
     const newRows = journalRows.filter({ hasText: '30.11.2026' })

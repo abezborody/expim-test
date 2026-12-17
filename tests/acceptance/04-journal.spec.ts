@@ -92,7 +92,7 @@ test('journal lists every operation, separates matching IDs and filters single d
     }
   })
 
-  await page.goto('/#journal')
+  await page.goto('/journal')
   await expect(page.getByRole('heading', { name: 'Журнал' })).toBeVisible()
   await expect(rows(page)).toHaveCount(6)
   expect(operationQueries[0]).toBe(
@@ -168,7 +168,7 @@ test('journal lists every operation, separates matching IDs and filters single d
 test('opens the Ozon sale panel from the keyboard and Escape restores focus, period and order', async ({
   page,
 }) => {
-  await page.goto('/#journal')
+  await page.goto('/journal')
   await expect(rows(page)).toHaveCount(6)
   const initialDates = await rows(page)
     .locator('td:first-child')
@@ -285,7 +285,7 @@ test('opens the Ozon sale panel from the keyboard and Escape restores focus, per
 test('filters 06.12 to the WB sale and explains the later batch from 03.12', async ({
   page,
 }) => {
-  await page.goto('/#journal')
+  await page.goto('/journal')
   await expect(rows(page)).toHaveCount(6)
   await setPeriod(page, '2026-12-06', '2026-12-06')
   await expect(rows(page)).toHaveCount(1)
@@ -344,7 +344,7 @@ test('shows journal loading and an empty period state', async ({ page }) => {
     await gate
     await route.continue()
   })
-  await page.goto('/#journal', { waitUntil: 'domcontentloaded' })
+  await page.goto('/journal', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('status')).toContainText('Загрузка журнала')
   release()
   clearTimeout(fallback)
@@ -365,7 +365,7 @@ test('retries interrupted journal and sale detail reads from the keyboard', asyn
   await page.route('**/api/operations*', (route) =>
     failOperations ? route.abort() : route.continue(),
   )
-  await page.goto('/#journal')
+  await page.goto('/journal')
   await expect(page.getByText('Не удалось загрузить журнал')).toBeVisible()
   await expect(page.getByRole('alert')).toBeVisible()
 
@@ -440,7 +440,7 @@ test(
 )
 
 test('journal combines filters, sorts numeric values and resets the view', async ({ page }) => {
-  await page.goto('/#journal')
+  await page.goto('/journal')
   await expect(rows(page)).toHaveCount(6)
   const price = page.getByRole('button', { name: 'Сортировать по цене' })
   await price.press('Enter')

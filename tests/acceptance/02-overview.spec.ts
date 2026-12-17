@@ -318,7 +318,7 @@ test('shows 06.12 alone with FIFO cost, expenses, profit and closing stock', asy
   await expectNoHorizontalOverflow(page)
 })
 
-test('reversed period returns 422 from the API and shows a retryable error state', async ({
+test('rejects a reversed period at the API and replaces it with the default period in the UI', async ({
   page,
   request,
 }) => {
@@ -335,17 +335,30 @@ test('reversed period returns 422 from the API and shows a retryable error state
     expect(typeof item.type).toBe('string')
   }
 
+  const summaryRequests: URL[] = []
+  page.on('request', (outgoing) => {
+    const url = new URL(outgoing.url())
+    if (url.pathname === '/api/analytics/summary') summaryRequests.push(url)
+  })
   await page.goto('/')
-  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('1 610 ₽', { exact: true })).toBeVisible()
-  await page.getByLabel('Начало периода').fill('2026-12-07')
-  await page.getByLabel('Конец периода').fill('2026-12-01')
+  const summary = page.getByRole('region', { name: 'Показатели за период' })
+  await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
+  const from = page.getByLabel('Начало периода')
+  const to = page.getByLabel('Конец периода')
+  await from.fill('2026-12-07')
+  await to.fill('2026-12-01')
+  await expect(from).toHaveValue('2026-12-01')
+  await expect(to).toHaveValue('2026-12-07')
+  await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
   await expect(
     page.getByText('Не удалось загрузить обзор', { exact: true }),
-  ).toBeVisible()
-  await expect(page.getByRole('alert')).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: 'Повторить', exact: true }),
-  ).toBeVisible()
+  ).toHaveCount(0)
+  expect(summaryRequests.length).toBeGreaterThan(0)
+  for (const url of summaryRequests) {
+    const dateFrom = url.searchParams.get('date_from') ?? ''
+    const dateTo = url.searchParams.get('date_to') ?? ''
+    expect(dateFrom <= dateTo).toBe(true)
+  }
 })
 
 test('shows loading, retries a network failure from the keyboard and stays within the viewport', async ({

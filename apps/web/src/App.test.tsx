@@ -33,7 +33,7 @@ const inventory = [
 ]
 
 function renderApp() {
-  window.history.replaceState(null, '', '/#inventory')
+  window.history.replaceState(null, '', '/inventory')
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
@@ -114,7 +114,7 @@ it('shows loading placeholders until the catalog and inventory arrive', async ()
 
   renderApp()
 
-  expect(screen.getByRole('status').textContent).toContain('Загрузка остатков')
+  expect((await screen.findByRole('status')).textContent).toContain('Загрузка остатков')
   expect(screen.getByRole('heading', { name: 'Остатки' })).toBeTruthy()
   expect(await screen.findByText('Товар А')).toBeTruthy()
 })

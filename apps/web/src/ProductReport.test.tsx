@@ -143,7 +143,7 @@ const saleDetails = [
   },
 ]
 
-function renderApp(hash = '/#report', staleTime = 0) {
+function renderApp(hash = '/report', staleTime = 0) {
   window.history.replaceState(null, '', hash)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, staleTime } },
@@ -218,7 +218,7 @@ it('opens from main navigation with shared period, ranks products by expenses, h
   const calls = useApi()
   renderApp('/')
 
-  const link = screen.getByRole('link', { name: 'Отчёт по товарам' })
+  const link = await screen.findByRole('link', { name: 'Отчёт по товарам' })
   await user.click(link)
 
   expect(await screen.findByRole('heading', { name: 'Отчёт по товарам' })).toBeTruthy()
@@ -726,7 +726,7 @@ it('shows loading, empty and retryable error states', async () => {
   )
   renderApp()
 
-  expect(screen.getByRole('status').textContent).toContain('Загрузка отчёта по товарам')
+  expect((await screen.findByRole('status')).textContent).toContain('Загрузка отчёта по товарам')
   expect(
     await screen.findByText('Не удалось загрузить отчёт по товарам'),
   ).toBeTruthy()

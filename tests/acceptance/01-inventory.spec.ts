@@ -119,7 +119,7 @@ test('catalog and closing inventory match SPEC on 03.12 and 04.12', async ({
   expect(productsResponse.status()).toBe(200)
   expect(await productsResponse.json()).toEqual(fixture.products)
 
-  await page.goto('/#inventory')
+  await page.goto('/inventory')
   await expect(page.getByText('на 07.12.2026')).toBeVisible()
   await expect(productRow(page, 'Товар Б')).toContainText('3 шт.')
 
@@ -161,7 +161,7 @@ test('07.12 closing stock matches SPEC and changing start date keeps stock', asy
     if (url.pathname === '/api/inventory') inventoryRequests.push(url.search)
   })
 
-  await page.goto('/#inventory')
+  await page.goto('/inventory')
   await expect(page.getByText('на 07.12.2026')).toBeVisible()
   expect(withoutBatchIds(await getInventory(request, '2026-12-07'))).toEqual(expected07)
   await expect(productRow(page, 'Товар А')).toContainText('1 шт.')
@@ -184,7 +184,7 @@ test('07.12 closing stock matches SPEC and changing start date keeps stock', asy
 
 test('navigation works from the keyboard and the desktop logo stays in place', async ({ page }) => {
   const width = page.viewportSize()?.width ?? 1280
-  await page.goto('/#inventory')
+  await page.goto('/inventory')
   await expect(productRow(page, 'Товар А')).toBeVisible()
 
   if (width < 768) {
@@ -276,7 +276,7 @@ test('navigation works from the keyboard and the desktop logo stays in place', a
 })
 
 test('expands and collapses batches from the keyboard', async ({ page }) => {
-  await page.goto('/#inventory')
+  await page.goto('/inventory')
   await page.getByLabel('Конец периода').fill('2026-12-03')
   await expect(page.getByText('на 03.12.2026')).toBeVisible()
 
@@ -317,7 +317,7 @@ test('retries a failed inventory read from the keyboard', async ({ page }) => {
   await page.route('**/api/inventory*', (route) =>
     fail ? route.abort() : route.continue(),
   )
-  await page.goto('/#inventory')
+  await page.goto('/inventory')
   await expect(page.getByText('Не удалось загрузить остатки')).toBeVisible()
   await expect(page.getByRole('alert')).toBeVisible()
 
@@ -348,7 +348,7 @@ test('clearing the end date loads full history instead of an empty warehouse', a
     if (url.pathname === '/api/inventory') inventoryQueries.push(url.search)
   })
 
-  await page.goto('/#inventory')
+  await page.goto('/inventory')
   await expect(page.getByText('на 07.12.2026')).toBeVisible()
   await expect(productRow(page, 'Товар А')).toContainText('1 шт.')
   const initialCount = inventoryQueries.length

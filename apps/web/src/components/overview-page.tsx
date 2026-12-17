@@ -66,7 +66,11 @@ interface SortState {
 
 const DEFAULT_SORT: SortState = { key: 'profit', direction: 'desc' }
 
-type RankingMetric = 'expense_total' | 'revenue' | 'profit' | 'margin_percent'
+export type RankingMetric =
+  | 'expense_total'
+  | 'revenue'
+  | 'profit'
+  | 'margin_percent'
 
 const rankingMetrics: { value: RankingMetric; label: string }[] = [
   { value: 'expense_total', label: 'Расходы' },
@@ -877,14 +881,19 @@ function LoadingBreakdown() {
 
 export function OverviewPage({
   period,
+  groupBy,
+  rankingMetric,
+  onGroupByChange,
+  onRankingMetricChange,
   onOpenInventory,
 }: {
   period: Period
+  groupBy: GroupBy
+  rankingMetric: RankingMetric
+  onGroupByChange: (groupBy: GroupBy) => void
+  onRankingMetricChange: (metric: RankingMetric) => void
   onOpenInventory: () => void
 }) {
-  const [groupBy, setGroupBy] = useState<GroupBy>('product')
-  const [rankingMetric, setRankingMetric] =
-    useState<RankingMetric>('expense_total')
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT)
   const [selectedSaleId, setSelectedSaleId] = useState<number | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
@@ -980,7 +989,9 @@ export function OverviewPage({
           type="single"
           value={groupBy}
           onValueChange={(value) => {
-            if (value === 'product' || value === 'marketplace') setGroupBy(value)
+            if (value === 'product' || value === 'marketplace') {
+              onGroupByChange(value)
+            }
           }}
           variant="outline"
           aria-label="Группировка"
@@ -1017,7 +1028,7 @@ export function OverviewPage({
               groups={breakdown.data}
               groupBy={groupBy}
               metric={rankingMetric}
-              onMetricChange={setRankingMetric}
+              onMetricChange={onRankingMetricChange}
               summary={data}
             />
             <ExpenseBreakdownCard

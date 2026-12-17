@@ -312,9 +312,15 @@ it('opens inventory from the stock indicator with expandable batches and preserv
   fireEvent.change(screen.getByLabelText('Начало периода'), {
     target: { value: '2026-12-03' },
   })
+  await waitFor(() =>
+    expect(screen.getByLabelText('Начало периода')).toHaveProperty('value', '2026-12-03'),
+  )
   fireEvent.change(screen.getByLabelText('Конец периода'), {
     target: { value: '2026-12-06' },
   })
+  await waitFor(() =>
+    expect(screen.getByLabelText('Конец периода')).toHaveProperty('value', '2026-12-06'),
+  )
   const updatedSummary = await screen.findByRole('region', { name: 'Показатели за период' })
   await within(updatedSummary).findByText('1 610 ₽')
 

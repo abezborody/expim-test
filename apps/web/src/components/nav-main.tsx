@@ -1,4 +1,6 @@
 import type { Icon } from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
+
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -6,10 +8,14 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
+import type { PeriodSearch } from '@/lib/search'
+
+export type NavMainPath = '/' | '/inventory' | '/journal' | '/report'
 
 export interface NavMainItem {
   title: string
-  url: string
+  to: NavMainPath
+  search: PeriodSearch
   icon?: Icon
   isActive?: boolean
 }
@@ -26,13 +32,16 @@ export function NavMain({ items }: { items: NavMainItem[] }) {
                 tooltip={item.title}
                 isActive={item.isActive}
               >
-                <a
-                  href={item.url}
+                <Link
+                  to={item.to}
+                  search={item.search}
+                  resetScroll={false}
+                  activeOptions={{ includeSearch: false }}
                   aria-current={item.isActive ? 'page' : undefined}
                 >
                   {item.icon && <item.icon />}
                   <span>{item.title}</span>
-                </a>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}

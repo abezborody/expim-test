@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 
 import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter } from 'lucide-react'
 
@@ -42,9 +43,12 @@ import {
   formatQuantity,
 } from '@/lib/format'
 import {
+  DEFAULT_JOURNAL_FILTERS,
   JOURNAL_METRIC_LABELS,
+  type JournalFilters,
   type JournalMetric,
 } from '@/lib/journal-view'
+import { periodToSearch } from '@/lib/search'
 import { cn } from '@/lib/utils'
 import type { Period } from '@/lib/period'
 
@@ -71,7 +75,6 @@ const columns = [
 type Column = (typeof columns)[number][0]
 type Sort = { column: Column; ascending: boolean }
 const defaultSort: Sort = { column: 'date', ascending: true }
-const allFilters = { kind: 'all', product: 'all', marketplace: 'all' }
 const collator = new Intl.Collator('ru', { numeric: true })
 
 function sortValue(operation: Operation, column: Column, products: Map<number, Product>) {
@@ -238,11 +241,14 @@ function LoadingJournal({ salesOnly }: { salesOnly: boolean }) {
 export function JournalPage({
   period,
   metric,
+  filters,
+  onFiltersChange,
 }: {
   period: Period
   metric: JournalMetric | null
+  filters: JournalFilters
+  onFiltersChange: (filters: JournalFilters) => void
 }) {
-  const [filters, setFilters] = useState(allFilters)
   const [sort, setSort] = useState(defaultSort)
   const [selectedSaleId, setSelectedSaleId] = useState<number | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
@@ -304,14 +310,24 @@ export function JournalPage({
     ? allItems.filter((operation) => operation.kind === 'sale')
     : allItems
   const productsById = new Map(products.data.map((product) => [product.id, product]))
+  const effectiveFilters: JournalFilters = {
+    ...filters,
+    product:
+      filters.product === 'all' || productsById.has(filters.product)
+        ? filters.product
+        : 'all',
+    marketplace: filters.kind === 'purchase' ? 'all' : filters.marketplace,
+  }
   const isDefaultView =
     Object.values(filters).every((value) => value === 'all') &&
     sort.column === defaultSort.column && sort.ascending === defaultSort.ascending
   const items = periodItems.filter((operation) =>
-    (filters.kind === 'all' || filters.kind === operation.kind) &&
-    (filters.product === 'all' || filters.product === String(operation.product_id)) &&
-    (filters.marketplace === 'all' ||
-      (operation.kind === 'sale' && filters.marketplace === operation.marketplace)),
+    (effectiveFilters.kind === 'all' || effectiveFilters.kind === operation.kind) &&
+    (effectiveFilters.product === 'all' ||
+      effectiveFilters.product === operation.product_id) &&
+    (effectiveFilters.marketplace === 'all' ||
+      (operation.kind === 'sale' &&
+        effectiveFilters.marketplace === operation.marketplace)),
   )
   items.sort((left, right) => {
     const a = sortValue(left, sort.column, productsById)
@@ -349,7 +365,13 @@ export function JournalPage({
                 )}
               </div>
               <Button asChild variant="outline" size="sm">
-                <a href="#journal">Все операции</a>
+                <Link
+                  to="/journal"
+                  search={periodToSearch(period)}
+                  resetScroll={false}
+                >
+                  Все операции
+                </Link>
               </Button>
             </div>
           )}
@@ -358,40 +380,59 @@ export function JournalPage({
               {!salesOnly && (
                 <JournalFilter
                   label="Тип операции"
-                  value={filters.kind}
+                  value={effectiveFilters.kind}
                   options={[
                     ['all', 'Все операции'],
                     ['purchase', 'Поступления'],
                     ['sale', 'Продажи'],
                   ]}
-                  onChange={(kind) => setFilters({
-                    ...filters, kind,
-                    marketplace: kind === 'purchase' ? 'all' : filters.marketplace,
-                  })}
+                  onChange={(kind) => {
+                    if (kind !== 'all' && kind !== 'purchase' && kind !== 'sale') return
+                    onFiltersChange({
+                      ...filters,
+                      kind,
+                      marketplace: kind === 'purchase' ? 'all' : filters.marketplace,
+                    })
+                  }}
                 />
               )}
               <JournalFilter
                 label="Товар"
-                value={filters.product}
+                value={
+                  effectiveFilters.product === 'all'
+                    ? 'all'
+                    : String(effectiveFilters.product)
+                }
                 options={[
                   ['all', 'Все товары'],
                   ...products.data.map((product): [string, string] => [String(product.id), product.name]),
                 ]}
-                onChange={(product) => setFilters({ ...filters, product })}
+                onChange={(product) => {
+                  const parsed =
+                    product === 'all'
+                      ? 'all'
+                      : /^[1-9]\d*$/.test(product)
+                        ? Number(product)
+                        : 'all'
+                  onFiltersChange({ ...filters, product: parsed })
+                }}
               />
               <JournalFilter
                 label="Площадка"
-                value={filters.marketplace}
-                disabled={filters.kind === 'purchase'}
+                value={effectiveFilters.marketplace}
+                disabled={effectiveFilters.kind === 'purchase'}
                 options={[['all', 'Все площадки'], ['ozon', 'Ozon'], ['wb', 'WB']]}
-                onChange={(marketplace) => setFilters({ ...filters, marketplace })}
+                onChange={(marketplace) => {
+                  if (marketplace !== 'all' && marketplace !== 'ozon' && marketplace !== 'wb') return
+                  onFiltersChange({ ...filters, marketplace })
+                }}
               />
               <Button
                 variant="ghost"
                 size="sm"
                 disabled={isDefaultView}
                 onClick={() => {
-                  setFilters(allFilters)
+                  onFiltersChange(DEFAULT_JOURNAL_FILTERS)
                   setSort(defaultSort)
                 }}
               >

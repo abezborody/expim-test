@@ -155,6 +155,11 @@ it('syncs the shared period across overview and inventory and sends only date_to
   fireEvent.change(screen.getByLabelText('Начало периода'), {
     target: { value: '2026-12-03' },
   })
+  await waitFor(() =>
+    expect(summaryQueries).toContain(
+      '?date_from=2026-12-03&date_to=2026-12-07',
+    ),
+  )
   fireEvent.change(screen.getByLabelText('Конец периода'), {
     target: { value: '2026-12-06' },
   })
@@ -220,7 +225,7 @@ it('shows loading placeholders while the overview is pending', async () => {
 
   renderApp()
 
-  expect(screen.getByRole('heading', { name: 'Финансовый обзор' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Финансовый обзор' })).toBeTruthy()
   expect(screen.getByRole('status').textContent).toContain('Загрузка обзора')
   expect((await screen.findAllByText('1 610 ₽')).length).toBeGreaterThan(0)
 })
@@ -328,13 +333,15 @@ it('treats an invalid overview payload as an error that can be retried', async (
   expect((await screen.findAllByText('1 610 ₽')).length).toBeGreaterThan(0)
 })
 
-it('shows an error state when the API rejects a reversed period', async () => {
+it('replaces a reversed period with the initial period before requesting the API', async () => {
+  const summaryQueries: string[] = []
   server.use(
     http.get('/api/analytics/summary', ({ request }) => {
       const url = new URL(request.url)
+      summaryQueries.push(url.search)
       const from = url.searchParams.get('date_from') ?? ''
       const to = url.searchParams.get('date_to') ?? ''
-      if (from > to) {
+      if (from !== '' && to !== '' && from > to) {
         return HttpResponse.json(
           { detail: [{ loc: ['query', 'date_to'], msg: 'invalid period', type: 'value_error' }] },
           { status: 422 },
@@ -351,8 +358,12 @@ it('shows an error state when the API rejects a reversed period', async () => {
     target: { value: '2026-12-10' },
   })
 
-  expect(await screen.findByText('Не удалось загрузить обзор')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Повторить' })).toBeTruthy()
+  await waitFor(() => {
+    expect(screen.getByLabelText('Начало периода')).toHaveProperty('value', '2026-12-01')
+  })
+  expect(screen.queryByText('Не удалось загрузить обзор')).toBeNull()
+  expect(summaryQueries).toEqual(['?date_from=2026-12-01&date_to=2026-12-07'])
+  expect(window.location.search).toBe('')
 })
 
 it('retries both summary and breakdown after a combined read failure', async () => {

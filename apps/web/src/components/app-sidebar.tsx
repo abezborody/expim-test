@@ -4,9 +4,10 @@ import {
   IconPackage,
   IconReportAnalytics,
 } from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
 import type { ComponentProps } from 'react'
 
-import { NavMain } from '@/components/nav-main'
+import { NavMain, type NavMainPath } from '@/components/nav-main'
 import { OperationTrigger } from '@/components/operation-dialog'
 import {
   Sidebar,
@@ -14,29 +15,41 @@ import {
   SidebarHeader,
   useSidebar,
 } from '@/components/ui/sidebar'
+import type { PeriodSearch } from '@/lib/search'
 import { cn } from '@/lib/utils'
 
 export type AppRoute = 'overview' | 'inventory' | 'journal' | 'report'
 
-const navMain = [
+const routePaths: Record<AppRoute, NavMainPath> = {
+  overview: '/',
+  inventory: '/inventory',
+  journal: '/journal',
+  report: '/report',
+}
+
+const navMain: Array<{
+  title: string
+  to: NavMainPath
+  icon: typeof IconLayoutDashboard
+}> = [
   {
     title: 'Обзор',
-    url: '#overview',
+    to: '/',
     icon: IconLayoutDashboard,
   },
   {
     title: 'Операции',
-    url: '#journal',
+    to: '/journal',
     icon: IconListDetails,
   },
   {
     title: 'Остатки',
-    url: '#inventory',
+    to: '/inventory',
     icon: IconPackage,
   },
   {
     title: 'Отчёт по товарам',
-    url: '#report',
+    to: '/report',
     icon: IconReportAnalytics,
   },
 ]
@@ -46,12 +59,14 @@ const mobileNavItemClassName =
 
 export function AppSidebar({
   route,
+  search,
   ...props
-}: ComponentProps<typeof Sidebar> & { route: AppRoute }) {
+}: ComponentProps<typeof Sidebar> & { route: AppRoute; search: PeriodSearch }) {
   const { isMobile } = useSidebar()
   const items = navMain.map((item) => ({
     ...item,
-    isActive: item.url === `#${route}`,
+    search,
+    isActive: item.to === routePaths[route],
   }))
 
   if (isMobile) {
@@ -62,9 +77,12 @@ export function AppSidebar({
       >
         <ul className="mx-auto grid min-h-16 max-w-md grid-cols-5 gap-1 py-1.5">
           {items.map((item) => (
-            <li key={item.url}>
-              <a
-                href={item.url}
+            <li key={item.to}>
+              <Link
+                to={item.to}
+                search={item.search}
+                resetScroll={false}
+                activeOptions={{ includeSearch: false }}
                 aria-current={item.isActive ? 'page' : undefined}
                 className={cn(
                   mobileNavItemClassName,
@@ -73,7 +91,7 @@ export function AppSidebar({
               >
                 <item.icon aria-hidden="true" className="size-5" />
                 {item.title}
-              </a>
+              </Link>
             </li>
           ))}
           <li>

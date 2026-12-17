@@ -302,7 +302,7 @@ test('shows loading and recovers from a report read failure with keyboard retry'
   })
 
   try {
-    await page.goto('/#report')
+    await page.goto('/report')
     await expect(
       page.getByRole('status').filter({ hasText: 'Загрузка отчёта по товарам' }),
     ).toBeAttached()

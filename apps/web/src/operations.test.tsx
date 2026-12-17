@@ -307,7 +307,7 @@ it('keeps the filter for an out-of-period purchase and opens its journal entry f
     }),
   )
 
-  renderApp('/#journal')
+  renderApp('/journal')
   expect(await screen.findByRole('heading', { name: 'Журнал' })).toBeTruthy()
   expect(await screen.findByText('03.12.2026')).toBeTruthy()
 
@@ -479,7 +479,7 @@ it('refreshes journal, inventory and cached sale details after a purchase', asyn
     }),
   )
 
-  renderApp('/#journal', Number.POSITIVE_INFINITY)
+  renderApp('/journal', Number.POSITIVE_INFINITY)
   const user = userEvent.setup()
   const journalTable = await screen.findByRole('table')
   const saleRow = within(journalTable).getByText('05.12.2026').closest('tr') as HTMLElement

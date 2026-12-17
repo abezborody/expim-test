@@ -71,7 +71,7 @@ const saleDetail = {
 }
 
 function renderApp() {
-  window.history.replaceState(null, '', '#inventory')
+  window.history.replaceState(null, '', '/inventory')
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
@@ -108,7 +108,7 @@ function useApi(overrides?: {
 async function openJournal() {
   const user = userEvent.setup()
   renderApp()
-  await user.click(screen.getByRole('link', { name: 'Операции' }))
+  await user.click(await screen.findByRole('link', { name: 'Операции' }))
   return user
 }
 
@@ -158,7 +158,7 @@ it('shows journal loading, empty and retryable error states', async () => {
   })
   const user = userEvent.setup()
   renderApp()
-  await user.click(screen.getByRole('link', { name: 'Операции' }))
+  await user.click(await screen.findByRole('link', { name: 'Операции' }))
 
   expect(await screen.findByText('Не удалось загрузить журнал')).toBeTruthy()
   expect(screen.getByRole('alert')).toBeTruthy()
@@ -179,7 +179,7 @@ it('shows a loading status for the journal', async () => {
   })
   const user = userEvent.setup()
   renderApp()
-  await user.click(screen.getByRole('link', { name: 'Операции' }))
+  await user.click(await screen.findByRole('link', { name: 'Операции' }))
 
   expect(screen.getByRole('status').textContent).toContain('Загрузка журнала')
   expect(await screen.findByText('За этот период операций нет')).toBeTruthy()

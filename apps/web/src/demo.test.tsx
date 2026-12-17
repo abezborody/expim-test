@@ -136,9 +136,19 @@ it('clears stale data and restores the default period only after a successful 20
   fireEvent.change(screen.getByLabelText('Начало периода'), {
     target: { value: '2026-12-03' },
   })
+  await waitFor(() =>
+    expect(summaryQueries.at(-1)).toBe(
+      '?date_from=2026-12-03&date_to=2026-12-07',
+    ),
+  )
   fireEvent.change(screen.getByLabelText('Конец периода'), {
     target: { value: '2026-12-06' },
   })
+  await waitFor(() =>
+    expect(summaryQueries.at(-1)).toBe(
+      '?date_from=2026-12-03&date_to=2026-12-06',
+    ),
+  )
   const updated = await screen.findByRole('region', { name: 'Показатели за период' })
   await within(updated).findByText('2 110 ₽')
   const countBeforeReset = summaryQueries.length

@@ -70,9 +70,9 @@ async function setPeriod(page: Page, from: string, to: string): Promise<void> {
   await expect(toInput).toHaveValue(to)
 }
 
-async function navigate(page: Page, name: string, hash: string): Promise<void> {
+async function navigate(page: Page, name: string, path: string): Promise<void> {
   await page.getByRole('link', { name, exact: true }).click()
-  await expect.poll(() => new URL(page.url()).hash).toBe(hash)
+  await expect.poll(() => new URL(page.url()).pathname).toBe(path)
 }
 
 async function openResetDialog(page: Page): Promise<Locator> {
@@ -107,10 +107,11 @@ test('keeps financial indicators static and opens the standalone journal with th
     await expect(
       page.getByRole('heading', { name: 'Финансовый обзор', exact: true }),
     ).toBeVisible()
-    expect(new URL(page.url()).hash).not.toContain('#journal')
+    expect(new URL(page.url()).pathname).toBe('/')
+    expect(new URL(page.url()).hash).toBe('')
   }
 
-  await navigate(page, 'Операции', '#journal')
+  await navigate(page, 'Операции', '/journal')
   await expect(page.getByRole('heading', { name: 'Журнал', exact: true })).toBeVisible()
   await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-03')
   await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
@@ -239,7 +240,7 @@ test('group expansion lists only linked sales and opens the same panel as the jo
   await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-03')
   await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
 
-  await navigate(page, 'Операции', '#journal')
+  await navigate(page, 'Операции', '/journal')
   await expect(
     page.getByRole('heading', { name: 'Журнал', exact: true }),
   ).toBeVisible()
@@ -340,7 +341,7 @@ test('stock indicator opens inventory with expandable batches and preserves the 
     }),
   ).toHaveCount(0)
 
-  await navigate(page, 'Обзор', '#overview')
+  await navigate(page, 'Обзор', '/')
   await expect(
     page.getByRole('heading', { name: 'Финансовый обзор', exact: true }),
   ).toBeVisible()

@@ -3,7 +3,7 @@
 Запускайте команды из корня репозитория. Playwright вызывает проверки API один раз в проекте desktop. Мобильный проект повторяет браузерные сценарии.
 
 ```sh
-npm run test:e2e -- 01-inventory.spec.ts 02-overview.spec.ts 03-breakdown.spec.ts 04-journal.spec.ts 05-purchase.spec.ts 06-sale.spec.ts 07-drilldown-reset.spec.ts 08-acceptance.spec.ts
+npm run test:e2e -- 01-inventory.spec.ts 02-overview.spec.ts 03-breakdown.spec.ts 04-journal.spec.ts 05-purchase.spec.ts 06-sale.spec.ts 07-drilldown-reset.spec.ts 08-acceptance.spec.ts 09-product-report.spec.ts 10-router.spec.ts
 ```
 
 Чтобы проверить API без браузера, запустите нужный сценарий отдельно. Каждый скрипт поднимает собственный FastAPI на свободном порту с временной SQLite.
@@ -18,6 +18,10 @@ uv run --directory apps/api python ../../tests/acceptance/06_sale_check.py
 uv run --directory apps/api python ../../tests/acceptance/07_drilldown_reset_check.py
 uv run --directory apps/api python ../../tests/acceptance/08_acceptance_check.py
 ```
+
+## Маршруты и хостинг
+
+`10-router.spec.ts` проверяет прямые пути `/`, `/inventory`, `/journal`, `/report`, однократную замену старых hash-адресов, параметры периода и фильтров, перезагрузку, переходы назад и вперёд, перенос только периода между экранами и сброс на текущей странице. Для прямых ссылок и перезагрузки хостинг SPA должен возвращать `index.html` на неизвестные GET-пути, не затрагивая `/api`, `/docs` и `/openapi.json`; в `apps/web/nginx.conf` это настроено через `try_files`. Локальный Vite также поддерживает SPA fallback. Подробнее — в корневом [README](../../README.md#маршруты-и-хостинг).
 
 ## Приёмка a617291
 
