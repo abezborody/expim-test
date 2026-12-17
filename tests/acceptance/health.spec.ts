@@ -9,7 +9,7 @@ test('connects through the Vite proxy without horizontal overflow', async ({
   expect(await health.json()).toEqual({ status: 'ok' })
 
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Остатки' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Финансовый обзор' })).toBeVisible()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   expect(overflow).toBe(false)
 })
