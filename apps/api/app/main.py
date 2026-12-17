@@ -1,7 +1,6 @@
 import os
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
-from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Request, Response
@@ -24,6 +23,7 @@ from app.schemas import (
     SaleDetailOut,
     SaleInput,
     SaleOut,
+    StrictDate,
     SummaryOut,
 )
 from app.services.breakdown import get_breakdown as get_breakdown_service
@@ -63,11 +63,11 @@ def list_products(session: SessionDep) -> list[dict]:
 
 
 @router.get("/inventory", response_model=list[InventoryItem], tags=["inventory"])
-def get_inventory(session: SessionDep, date_to: date | None = None) -> list[dict]:
+def get_inventory(session: SessionDep, date_to: StrictDate | None = None) -> list[dict]:
     return get_inventory_service(session, date_to)
 
 
-def validate_period(date_from: date | None, date_to: date | None) -> None:
+def validate_period(date_from: StrictDate | None, date_to: StrictDate | None) -> None:
     if date_from is not None and date_to is not None and date_from > date_to:
         raise HTTPException(
             status_code=422,
@@ -84,8 +84,8 @@ def validate_period(date_from: date | None, date_to: date | None) -> None:
 @router.get("/analytics/summary", response_model=SummaryOut, tags=["analytics"])
 def get_summary(
     session: SessionDep,
-    date_from: date | None = None,
-    date_to: date | None = None,
+    date_from: StrictDate | None = None,
+    date_to: StrictDate | None = None,
 ) -> dict:
     validate_period(date_from, date_to)
     return get_summary_service(session, date_from, date_to)
@@ -98,8 +98,8 @@ def get_summary(
 )
 def get_breakdown(
     session: SessionDep,
-    date_from: date | None = None,
-    date_to: date | None = None,
+    date_from: StrictDate | None = None,
+    date_to: StrictDate | None = None,
     group_by: Literal["product", "marketplace"] = "product",
 ) -> list[dict]:
     validate_period(date_from, date_to)
@@ -111,8 +111,8 @@ def get_breakdown(
 )
 def list_operations(
     session: SessionDep,
-    date_from: date | None = None,
-    date_to: date | None = None,
+    date_from: StrictDate | None = None,
+    date_to: StrictDate | None = None,
 ) -> list[dict]:
     validate_period(date_from, date_to)
     return list_operations_service(session, date_from, date_to)

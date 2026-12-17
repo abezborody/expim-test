@@ -1,10 +1,24 @@
+import re
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictInt
 
 Market = Literal["ozon", "wb"]
 PERCENT_PATTERN = r"^-?[0-9]+\.[0-9]{2}$"
+STRICT_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def parse_strict_date(value: object) -> date:
+    if not isinstance(value, str) or not STRICT_DATE_PATTERN.fullmatch(value):
+        raise ValueError("Date must be in YYYY-MM-DD format")
+    try:
+        return date.fromisoformat(value)
+    except ValueError as error:
+        raise ValueError("Date must be a valid YYYY-MM-DD date") from error
+
+
+StrictDate = Annotated[date, BeforeValidator(parse_strict_date)]
 
 
 class ProductOut(BaseModel):
@@ -37,7 +51,7 @@ class Expenses(BaseModel):
 
 
 class PurchaseInput(BaseModel):
-    date: date
+    date: StrictDate
     product_id: StrictInt = Field(ge=1)
     quantity: StrictInt = Field(ge=1)
     unit_cost: StrictInt = Field(ge=0)
@@ -52,7 +66,7 @@ class ExpenseInput(BaseModel):
 
 
 class SaleInput(BaseModel):
-    date: date
+    date: StrictDate
     product_id: StrictInt = Field(ge=1)
     quantity: StrictInt = Field(ge=1)
     marketplace: Market
