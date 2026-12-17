@@ -1,0 +1,357 @@
+import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
+import { expect, test, type APIRequestContext, type Page } from 'playwright/test'
+
+interface ApiSummary {
+  sold_quantity: number
+  revenue: number
+  cost: number
+  expenses: {
+    commission: number
+    logistics: number
+    advertising: number
+  }
+  expense_total: number
+  profit: number
+  margin_percent: string | null
+  expense_percent: string | null
+  stock_quantity: number
+  stock_value: number
+}
+
+interface ApiInventoryItem {
+  product_id: number
+  quantity: number
+  value: number
+  average_unit_cost: number
+  batches: unknown[]
+}
+
+const baseline: ApiSummary = {
+  sold_quantity: 5,
+  revenue: 690000,
+  cost: 400000,
+  expenses: { commission: 69000, logistics: 27000, advertising: 33000 },
+  expense_total: 129000,
+  profit: 161000,
+  margin_percent: '23.33',
+  expense_percent: '18.70',
+  stock_quantity: 4,
+  stock_value: 280000,
+}
+
+const day03: ApiSummary = {
+  sold_quantity: 0,
+  revenue: 0,
+  cost: 0,
+  expenses: { commission: 0, logistics: 0, advertising: 0 },
+  expense_total: 0,
+  profit: 0,
+  margin_percent: null,
+  expense_percent: null,
+  stock_quantity: 4,
+  stock_value: 380000,
+}
+
+const day04: ApiSummary = {
+  ...day03,
+  stock_quantity: 9,
+  stock_value: 680000,
+}
+
+const day06: ApiSummary = {
+  sold_quantity: 1,
+  revenue: 150000,
+  cost: 100000,
+  expenses: { commission: 15000, logistics: 5000, advertising: 10000 },
+  expense_total: 30000,
+  profit: 20000,
+  margin_percent: '13.33',
+  expense_percent: '20.00',
+  stock_quantity: 6,
+  stock_value: 400000,
+}
+
+async function getSummary(
+  request: APIRequestContext,
+  search: string,
+): Promise<ApiSummary> {
+  const response = await request.get(`/api/analytics/summary${search}`)
+  expect(response.status()).toBe(200)
+  return (await response.json()) as ApiSummary
+}
+
+async function getInventoryTotals(
+  request: APIRequestContext,
+  dateTo: string,
+): Promise<{ quantity: number; value: number }> {
+  const response = await request.get(
+    `/api/inventory?date_to=${encodeURIComponent(dateTo)}`,
+  )
+  expect(response.status()).toBe(200)
+  const items = (await response.json()) as ApiInventoryItem[]
+  return {
+    quantity: items.reduce((total, item) => total + item.quantity, 0),
+    value: items.reduce((total, item) => total + item.value, 0),
+  }
+}
+
+async function expectNoHorizontalOverflow(page: Page) {
+  const overflowing = await page.evaluate(
+    () => document.documentElement.scrollWidth > innerWidth,
+  )
+  expect(overflowing).toBe(false)
+}
+
+test('shows the default period overview from the live API and expense categories', async ({
+  page,
+  request,
+}) => {
+  const summaryRequests: string[] = []
+  page.on('request', (requestEvent) => {
+    const url = new URL(requestEvent.url())
+    if (url.pathname === '/api/analytics/summary') {
+      summaryRequests.push(url.search)
+    }
+  })
+
+  expect(
+    await getSummary(request, '?date_from=2026-12-01&date_to=2026-12-07'),
+  ).toEqual(baseline)
+
+  await page.goto('/')
+  await expect(
+    page.getByRole('heading', { name: 'Финансовый обзор' }),
+  ).toBeVisible()
+  await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-01')
+  await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
+
+  await expect(page.getByText('Прибыль', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 610 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByText('Маржа 23,33%', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('Себестоимость 4 000 ₽', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('6 900 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByText('Продано 5 шт.', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 290 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByText('18,70% выручки', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('В товаре на 07.12.2026', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('2 800 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByText('4 шт.', { exact: true })).toBeVisible()
+
+  await expect(
+    page.getByText('Расходы по категориям', { exact: true }),
+  ).toBeVisible()
+  for (const [label, value] of [
+    ['Комиссия', '690 ₽'],
+    ['Логистика', '270 ₽'],
+    ['Реклама', '330 ₽'],
+  ]) {
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
+    await expect(page.getByText(value, { exact: true }).first()).toBeVisible()
+  }
+  expect(summaryRequests.length).toBeGreaterThan(0)
+  expect(
+    summaryRequests.every(
+      (search) => search === '?date_from=2026-12-01&date_to=2026-12-07',
+    ),
+  ).toBe(true)
+  await expectNoHorizontalOverflow(page)
+})
+
+test('shows zero-sales days 03 and 04 with closing stock and dashed percentages', async ({
+  page,
+  request,
+}) => {
+  expect(
+    await getSummary(request, '?date_from=2026-12-01&date_to=2026-12-03'),
+  ).toEqual(day03)
+  expect(
+    await getSummary(request, '?date_from=2026-12-01&date_to=2026-12-04'),
+  ).toEqual(day04)
+
+  await page.goto('/')
+  await expect(page.getByText('1 610 ₽', { exact: true })).toBeVisible()
+
+  const end = page.getByLabel('Конец периода')
+  await end.focus()
+  await expect(end).toBeFocused()
+  await end.fill('2026-12-03')
+  await expect(
+    page.getByText('В товаре на 03.12.2026', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('За этот период продаж нет', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('Маржа —', { exact: true })).toBeVisible()
+  await expect(page.getByText('— выручки', { exact: true })).toBeVisible()
+  await expect(page.getByText('3 800 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByText('4 шт.', { exact: true })).toBeVisible()
+  expect(
+    await page.getByText('0 ₽', { exact: true }).count(),
+  ).toBeGreaterThanOrEqual(3)
+  const totals03 = await getInventoryTotals(request, '2026-12-03')
+  expect(totals03).toEqual({ quantity: 4, value: 380000 })
+  expect(totals03.quantity).toBe(day03.stock_quantity)
+  expect(totals03.value).toBe(day03.stock_value)
+
+  await end.fill('2026-12-04')
+  await expect(
+    page.getByText('В товаре на 04.12.2026', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('За этот период продаж нет', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('Маржа —', { exact: true })).toBeVisible()
+  await expect(page.getByText('— выручки', { exact: true })).toBeVisible()
+  await expect(page.getByText('6 800 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByText('9 шт.', { exact: true })).toBeVisible()
+  const totals04 = await getInventoryTotals(request, '2026-12-04')
+  expect(totals04).toEqual({ quantity: 9, value: 680000 })
+  expect(totals04.quantity).toBe(day04.stock_quantity)
+  expect(totals04.value).toBe(day04.stock_value)
+  await expectNoHorizontalOverflow(page)
+})
+
+test('shows 06.12 alone with FIFO cost, expenses, profit and closing stock', async ({
+  page,
+  request,
+}) => {
+  expect(
+    await getSummary(request, '?date_from=2026-12-06&date_to=2026-12-06'),
+  ).toEqual(day06)
+
+  await page.goto('/')
+  await expect(page.getByText('1 610 ₽', { exact: true })).toBeVisible()
+
+  await page.getByLabel('Начало периода').fill('2026-12-06')
+  await page.getByLabel('Конец периода').fill('2026-12-06')
+  await expect(
+    page.getByText('В товаре на 06.12.2026', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('200 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 500 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByText('Маржа 13,33%', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('Себестоимость 1 000 ₽', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('300 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByText('20,00% выручки', { exact: true })).toBeVisible()
+  await expect(page.getByText('4 000 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByText('6 шт.', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('За этот период продаж нет', { exact: true }),
+  ).toHaveCount(0)
+  const totals06 = await getInventoryTotals(request, '2026-12-06')
+  expect(totals06).toEqual({ quantity: 6, value: 400000 })
+  expect(totals06.quantity).toBe(day06.stock_quantity)
+  expect(totals06.value).toBe(day06.stock_value)
+  await expectNoHorizontalOverflow(page)
+})
+
+test('reversed period returns 422 from the API and shows a retryable error state', async ({
+  page,
+  request,
+}) => {
+  const response = await request.get(
+    '/api/analytics/summary?date_from=2026-12-07&date_to=2026-12-01',
+  )
+  expect(response.status()).toBe(422)
+  const body = (await response.json()) as { detail: Record<string, unknown>[] }
+  expect(Array.isArray(body.detail)).toBe(true)
+  expect(body.detail.length).toBeGreaterThan(0)
+  for (const item of body.detail) {
+    expect(item.loc).toBeInstanceOf(Array)
+    expect(typeof item.msg).toBe('string')
+    expect(typeof item.type).toBe('string')
+  }
+
+  await page.goto('/')
+  await expect(page.getByText('1 610 ₽', { exact: true })).toBeVisible()
+  await page.getByLabel('Начало периода').fill('2026-12-07')
+  await page.getByLabel('Конец периода').fill('2026-12-01')
+  await expect(
+    page.getByText('Не удалось загрузить обзор', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Повторить', exact: true }),
+  ).toBeVisible()
+})
+
+test('shows loading, retries a network failure from the keyboard and stays within the viewport', async ({
+  page,
+}) => {
+  let summaryCalls = 0
+  let fail = true
+  let releaseRequests = () => {}
+  const blocked = new Promise<void>((resolve) => {
+    releaseRequests = resolve
+  })
+  await page.route('**/api/analytics/summary*', async (route) => {
+    summaryCalls += 1
+    if (fail) {
+      await blocked
+      await route.abort()
+      return
+    }
+    await route.continue()
+  })
+
+  try {
+    await page.goto('/')
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Загрузка обзора' }),
+    ).toBeAttached()
+  } finally {
+    releaseRequests()
+  }
+  await expect(
+    page.getByText('Не удалось загрузить обзор', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
+
+  fail = false
+  const callsBeforeRetry = summaryCalls
+  const retry = page.getByRole('button', { name: 'Повторить', exact: true })
+  let reached = false
+  for (let index = 0; index < 30; index += 1) {
+    await page.keyboard.press('Tab')
+    if (await retry.evaluate((element) => element === document.activeElement)) {
+      reached = true
+      break
+    }
+  }
+  expect(reached).toBe(true)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('1 610 ₽', { exact: true })).toBeVisible()
+  expect(summaryCalls).toBeGreaterThan(callsBeforeRetry)
+  await page.unroute('**/api/analytics/summary*')
+  await expectNoHorizontalOverflow(page)
+})
+
+test('isolated API scenarios reconcile summary SQL and responses with SPEC', async (
+  { request },
+  testInfo,
+) => {
+  test.skip(testInfo.project.name !== 'desktop', 'API-level check runs once')
+  const health = await request.get('/api/health')
+  expect(health.status()).toBe(200)
+  const script = join(process.cwd(), 'tests/acceptance/overview_check.py')
+  const result = spawnSync(
+    'uv',
+    ['run', '--directory', 'apps/api', 'python', script],
+    {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      timeout: 90000,
+    },
+  )
+  expect(
+    result.status,
+    `${String(result.error ?? '')}\n${result.stdout}\n${result.stderr}`,
+  ).toBe(0)
+})
