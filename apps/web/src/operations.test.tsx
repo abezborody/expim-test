@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -969,4 +973,71 @@ it('rejects a quantity above the safe integer limit locally and preserves fields
   expect(quantity.value).toBe('9007199254740992')
   expect(within(dialog).getByText('Слишком большое значение')).toBeTruthy()
   expect(postCalls).toBe(0)
+})
+
+it('fails immediately offline, keeps fields, closes with Escape and retries manually', async () => {
+  let postCalls = 0
+  server.use(
+    http.get('/api/products', () => HttpResponse.json(products)),
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.post('/api/purchases', async ({ request }) => {
+      postCalls += 1
+      if (postCalls === 1) return HttpResponse.error()
+      return HttpResponse.json(
+        { id: 4, kind: 'purchase', ...((await request.json()) as object) },
+        { status: 201 },
+      )
+    }),
+  )
+
+  renderApp()
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
+
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  let dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByLabelText('Дата'), {
+    target: { value: '2026-12-02' },
+  })
+  await user.click(within(dialog).getByLabelText('Товар'))
+  await user.click(await screen.findByRole('option', { name: 'Товар А' }))
+  await user.type(within(dialog).getByLabelText('Количество'), '2')
+  await user.type(within(dialog).getByLabelText('Цена за единицу'), '500,50')
+
+  onlineManager.setOnline(false)
+  const submit = within(dialog).getByRole('button', { name: 'Сохранить' })
+  fireEvent.click(submit)
+
+  expect(
+    await within(dialog).findByText(
+      'Не удалось сохранить операцию. Проверьте подключение к API и попробуйте ещё раз.',
+    ),
+  ).toBeTruthy()
+  expect(postCalls).toBe(1)
+  expect((within(dialog).getByLabelText('Количество') as HTMLInputElement).value).toBe(
+    '2',
+  )
+  expect(
+    (within(dialog).getByLabelText('Цена за единицу') as HTMLInputElement).value,
+  ).toBe('500,50')
+  await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(false))
+
+  onlineManager.setOnline(true)
+  expect(postCalls).toBe(1)
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(postCalls).toBe(1)
+
+  await user.click(screen.getByRole('button', { name: 'Операция' }))
+  dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByLabelText('Дата'), {
+    target: { value: '2026-12-02' },
+  })
+  await user.click(within(dialog).getByLabelText('Товар'))
+  await user.click(await screen.findByRole('option', { name: 'Товар А' }))
+  await user.type(within(dialog).getByLabelText('Количество'), '2')
+  await user.type(within(dialog).getByLabelText('Цена за единицу'), '500,50')
+  await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(postCalls).toBe(2)
 })

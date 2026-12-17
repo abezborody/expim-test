@@ -24,6 +24,7 @@ export function DemoMenu({ onReset }: { onReset: () => void }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const submittingRef = useRef(false)
   const mutation = useMutation({
+    networkMode: 'always',
     mutationFn: resetDemo,
     onSuccess: () => {
       submittingRef.current = false

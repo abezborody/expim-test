@@ -181,6 +181,7 @@ export function OperationDialog({
   const marketplaces = selectedProduct?.marketplaces ?? []
 
   const mutation = useMutation({
+    networkMode: 'always',
     mutationFn: (submission: Submission): Promise<Operation> =>
       submission.kind === 'purchase'
         ? createPurchase(submission.input)

@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -209,5 +213,49 @@ it('keeps the current period and data after a failed reset and succeeds on retry
   const finalRegion = await screen.findByRole('region', { name: 'Показатели за период' })
   expect(await within(finalRegion).findByText('1 610 ₽')).toBeTruthy()
   expect(screen.getByLabelText('Конец периода')).toHaveProperty('value', '2026-12-07')
+  expect(resetCalls).toBe(2)
+})
+
+it('fails reset immediately offline without automatic replay and retries manually', async () => {
+  let resetCalls = 0
+  let reset = false
+  server.use(
+    http.get('/api/products', () => HttpResponse.json(products)),
+    http.get('/api/analytics/summary', () =>
+      HttpResponse.json(reset ? baselineSummary : modifiedSummary),
+    ),
+    http.get('/api/analytics/breakdown', () => HttpResponse.json(breakdown)),
+    http.post('/api/demo/reset', () => {
+      resetCalls += 1
+      if (resetCalls === 1) return HttpResponse.error()
+      reset = true
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const user = userEvent.setup()
+  renderApp()
+  const summaryRegion = await screen.findByRole('region', { name: 'Показатели за период' })
+  await within(summaryRegion).findByText('2 110 ₽')
+
+  let dialog = await openResetDialog(user)
+  onlineManager.setOnline(false)
+  await user.click(within(dialog).getByRole('button', { name: 'Сбросить' }))
+
+  expect(await within(dialog).findByRole('alert')).toBeTruthy()
+  expect(resetCalls).toBe(1)
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(within(summaryRegion).getByText('2 110 ₽')).toBeTruthy()
+
+  onlineManager.setOnline(true)
+  expect(resetCalls).toBe(1)
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(resetCalls).toBe(1)
+
+  dialog = await openResetDialog(user)
+  await user.click(within(dialog).getByRole('button', { name: 'Сбросить' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  const finalRegion = await screen.findByRole('region', { name: 'Показатели за период' })
+  expect(await within(finalRegion).findByText('1 610 ₽')).toBeTruthy()
   expect(resetCalls).toBe(2)
 })
