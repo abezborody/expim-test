@@ -3,21 +3,17 @@
 from __future__ import annotations
 
 import json
-import os
 import re
-import socket
 import sqlite3
-import subprocess
-import sys
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any
+
+from api_helpers import isolated_api
 
 ROOT = Path(__file__).resolve().parents[2]
 API_DIR = ROOT / "apps" / "api"
@@ -193,12 +189,6 @@ EDGE_SUMMARY = {
 }
 
 
-def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
 def request_json(
     port: int,
     path: str,
@@ -222,53 +212,6 @@ def request_json(
         body,
     )
     return body
-
-
-def wait_for_health(process: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + 15
-    last_error: Exception | None = None
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            stdout, stderr = process.communicate()
-            raise AssertionError(f"API exited early:\n{stdout}\n{stderr}")
-        try:
-            assert request_json(port, "/api/health") == {"status": "ok"}
-            return
-        except (OSError, urllib.error.URLError) as error:
-            last_error = error
-            time.sleep(0.05)
-    raise AssertionError(f"API did not become healthy: {last_error}")
-
-
-def start_api(database_url: str, port: int) -> subprocess.Popen[str]:
-    env = os.environ.copy()
-    env["EXPIM_DATABASE_URL"] = database_url
-    return subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "app.main:app",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-        ],
-        cwd=API_DIR,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-
-
-def stop_api(process: subprocess.Popen[str]) -> None:
-    process.terminate()
-    try:
-        process.communicate(timeout=10)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.communicate(timeout=10)
 
 
 def seed_edge_cases(database_path: Path) -> None:
@@ -405,24 +348,14 @@ def run_scenario(
     check: Callable[[int], None],
     seed: Callable[[Path], None] | None = None,
 ) -> None:
-    with TemporaryDirectory(prefix=f"expim-qa-03-{name}-") as directory:
-        temp_dir = Path(directory).resolve()
-        database_path = temp_dir / "breakdown.sqlite3"
-        assert database_path.parent == temp_dir
-        assert temp_dir != ROOT and ROOT not in temp_dir.parents
-        assert not database_path.exists()
-        print(f"[{name}] isolated database: {database_path}")
-        if seed is not None:
-            seed(database_path)
-        port = free_port()
-        process = start_api(f"sqlite:///{database_path}", port)
-        try:
-            wait_for_health(process, port)
-            check(port)
-            print(f"[{name}] passed")
-        finally:
-            if process.poll() is None:
-                stop_api(process)
+    with isolated_api(
+        prefix=f"expim-qa-03-{name}-",
+        database_name="breakdown.sqlite3",
+        label=name,
+        seed=seed,
+    ) as (port, _):
+        check(port)
+        print(f"[{name}] passed")
 
 
 def expected_percent(profit: int, revenue: int) -> str | None:

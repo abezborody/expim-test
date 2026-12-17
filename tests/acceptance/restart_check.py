@@ -1,16 +1,13 @@
 """Independent API acceptance check for restart and FIFO invariants."""
 
 import json
-import os
-import socket
 import sqlite3
-import subprocess
-import sys
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+from api_helpers import free_port, start_api, stop_api, wait_for_health
 
 ROOT = Path(__file__).resolve().parents[2]
 API_DIR = ROOT / "apps" / "api"
@@ -48,63 +45,10 @@ EXPECTED_DEC7 = [
 ]
 
 
-def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
 def request_json(port: int, path: str):
     with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}") as response:
         assert response.status == 200, (path, response.status)
         return json.load(response)
-
-
-def wait_for_health(process: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + 15
-    last_error: Exception | None = None
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            stdout, stderr = process.communicate()
-            raise AssertionError(f"API exited early:\n{stdout}\n{stderr}")
-        try:
-            assert request_json(port, "/api/health") == {"status": "ok"}
-            return
-        except (OSError, urllib.error.URLError) as error:
-            last_error = error
-            time.sleep(0.05)
-    raise AssertionError(f"API did not become healthy: {last_error}")
-
-
-def start_api(database_url: str, port: int) -> subprocess.Popen[str]:
-    env = os.environ.copy()
-    env["EXPIM_DATABASE_URL"] = database_url
-    return subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "app.main:app",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-        ],
-        cwd=API_DIR,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-
-
-def stop_api(process: subprocess.Popen[str]) -> None:
-    process.terminate()
-    try:
-        process.communicate(timeout=10)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.communicate(timeout=10)
 
 
 def strip_batch_ids(items: list[dict]) -> list[dict]:

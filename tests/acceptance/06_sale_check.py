@@ -1,21 +1,16 @@
 """Independent API acceptance checks for sale creation and shortage rollback."""
 
 import json
-import os
-import socket
 import sqlite3
-import subprocess
-import sys
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from threading import Barrier
 from typing import Any
 
+from api_helpers import isolated_api
 from reconciliation import assert_reconciliation
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -102,12 +97,6 @@ BASELINE_SALES = {
 }
 
 
-def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
 def request_json(
     port: int,
     path: str,
@@ -135,74 +124,15 @@ def request_json(
         return error.code, json.loads(body) if body else None
 
 
-def wait_for_health(process: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + 15
-    last_error: Exception | None = None
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            stdout, stderr = process.communicate()
-            raise AssertionError(f"API exited early:\n{stdout}\n{stderr}")
-        try:
-            status, body = request_json(port, "/api/health")
-            if status == 200 and body == {"status": "ok"}:
-                return
-        except (OSError, urllib.error.URLError) as error:
-            last_error = error
-        time.sleep(0.05)
-    raise AssertionError(f"API did not become healthy: {last_error}")
-
-
-def start_api(database_url: str, port: int) -> subprocess.Popen[str]:
-    env = os.environ.copy()
-    env["EXPIM_DATABASE_URL"] = database_url
-    return subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "app.main:app",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-        ],
-        cwd=API_DIR,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-
-
-def stop_api(process: subprocess.Popen[str]) -> None:
-    process.terminate()
-    try:
-        process.communicate(timeout=10)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.communicate(timeout=10)
-
-
 def run_scenario(name: str, check) -> None:
-    with TemporaryDirectory(prefix=f"expim-qa-sale-{name}-") as directory:
-        temp_dir = Path(directory).resolve()
-        database_path = temp_dir / "sale.sqlite3"
-        assert database_path.parent == temp_dir
-        assert temp_dir != ROOT.resolve()
-        assert ROOT.resolve() not in temp_dir.parents
-        assert not database_path.exists()
-        # Isolation is confirmed before the API process opens the database.
-        print(f"[{name}] isolated database: {database_path}")
-        port = free_port()
-        process = start_api(f"sqlite:///{database_path}", port)
-        try:
-            wait_for_health(process, port)
-            check(port, database_path)
-            assert_reconciliation(port, get_body)
-            print(f"[{name}] passed")
-        finally:
-            if process.poll() is None:
-                stop_api(process)
+    with isolated_api(
+        prefix=f"expim-qa-sale-{name}-",
+        database_name="sale.sqlite3",
+        label=name,
+    ) as (port, database_path):
+        check(port, database_path)
+        assert_reconciliation(port, get_body)
+        print(f"[{name}] passed")
 
 
 def get_body(port: int, path: str, params: dict[str, str] | None = None) -> Any:
