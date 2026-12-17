@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 
 import { SalePanel } from '@/components/sale-panel'
@@ -28,6 +28,7 @@ import {
   fetchSale,
   fetchSummary,
   type BreakdownGroup,
+  type Operation,
   type Sale,
   type SaleDetail,
 } from '@/lib/api'
@@ -64,6 +65,11 @@ const queryOptions = {
 interface ActiveDrilldown {
   groupKey: string
   metric: ProductReportMetric
+  periodKey: string
+}
+
+function periodKey(period: Period) {
+  return `${period.from}|${period.to}`
 }
 
 function groupKey(group: BreakdownGroup) {
@@ -213,6 +219,7 @@ function DrilldownSaleRow({
           size="sm"
           className="h-auto p-0 font-medium"
           aria-label={`Открыть продажу ${groupName} от ${formatDate(sale.date)}`}
+          data-sale-trigger={sale.id}
           onClick={(event) => {
             event.stopPropagation()
             openSale()
@@ -259,25 +266,41 @@ function DrilldownSaleRow({
   )
 }
 
-function DrilldownSaleDetails({
+function MetricDrilldown({
   group,
   metric,
+  operations,
   sales,
+  saleQueries,
   onOpenSale,
 }: {
   group: BreakdownGroup
   metric: ProductReportMetric
+  operations: UseQueryResult<Operation[]>
   sales: Sale[]
+  saleQueries: UseQueryResult<SaleDetail>[]
   onOpenSale: (saleId: number, trigger: HTMLElement) => void
 }) {
-  const saleQueries = useQueries({
-    queries: sales.map((sale) => ({
-      queryKey: ['sale', sale.id],
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchSale(sale.id, { signal }),
-      ...queryOptions,
-    })),
-  })
+  if (operations.isPending || operations.isFetching) {
+    return <LoadingDrilldown />
+  }
+
+  if (operations.isError) {
+    return (
+      <DrilldownError
+        retrying={operations.isFetching}
+        onRetry={() => void operations.refetch()}
+      />
+    )
+  }
+
+  if (sales.length === 0) {
+    return (
+      <p className="py-2 text-sm text-muted-foreground">
+        В группе нет продаж за выбранный период
+      </p>
+    )
+  }
 
   const fetching = saleQueries.some(
     (query) => query.isPending || query.isFetching,
@@ -342,39 +365,12 @@ function DrilldownSaleDetails({
   )
 }
 
-function MetricDrilldown({
-  group,
-  metric,
-  period,
-  onOpenSale,
-}: {
-  group: BreakdownGroup
-  metric: ProductReportMetric
-  period: Period
-  onOpenSale: (saleId: number, trigger: HTMLElement) => void
-}) {
-  const operations = useQuery({
-    queryKey: ['operations', { date_from: period.from, date_to: period.to }],
-    queryFn: ({ signal }) =>
-      fetchOperations(period.from, period.to, { signal }),
-    ...queryOptions,
-  })
-
-  if (operations.isPending || operations.isFetching) {
-    return <LoadingDrilldown />
-  }
-
-  if (operations.isError) {
-    return (
-      <DrilldownError
-        retrying={operations.isFetching}
-        onRetry={() => void operations.refetch()}
-      />
-    )
-  }
-
+function groupSales(
+  group: BreakdownGroup,
+  operations: Operation[],
+): Sale[] {
   const saleIds = new Set(group.sale_ids)
-  const sales = operations.data
+  return operations
     .filter(
       (operation): operation is Sale =>
         operation.kind === 'sale' && saleIds.has(operation.id),
@@ -383,23 +379,6 @@ function MetricDrilldown({
       (left, right) =>
         left.date.localeCompare(right.date) || left.id - right.id,
     )
-
-  if (sales.length === 0) {
-    return (
-      <p className="py-2 text-sm text-muted-foreground">
-        В группе нет продаж за выбранный период
-      </p>
-    )
-  }
-
-  return (
-    <DrilldownSaleDetails
-      group={group}
-      metric={metric}
-      sales={sales}
-      onOpenSale={onOpenSale}
-    />
-  )
 }
 
 function LoadingReport() {
@@ -431,6 +410,7 @@ export function ProductReportPage({ period }: { period: Period }) {
   const [selectedSaleId, setSelectedSaleId] = useState<number | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
   const returnFocusRef = useRef<HTMLElement | null>(null)
+  const currentPeriodKey = periodKey(period)
 
   const summary = useQuery({
     queryKey: ['summary', { date_from: period.from, date_to: period.to }],
@@ -446,11 +426,56 @@ export function ProductReportPage({ period }: { period: Period }) {
     ...queryOptions,
   })
 
+  const activeForPeriod =
+    active?.periodKey === currentPeriodKey ? active : null
+  const activeGroup =
+    activeForPeriod && breakdown.data
+      ? (breakdown.data.find(
+          (group) => groupKey(group) === activeForPeriod.groupKey,
+        ) ?? null)
+      : null
+  const operations = useQuery({
+    queryKey: ['operations', { date_from: period.from, date_to: period.to }],
+    queryFn: ({ signal }) =>
+      fetchOperations(period.from, period.to, { signal }),
+    enabled: activeForPeriod !== null && activeGroup !== null,
+    staleTime: Number.POSITIVE_INFINITY,
+    ...queryOptions,
+  })
+  const matchedSales =
+    activeGroup && operations.isSuccess
+      ? groupSales(activeGroup, operations.data)
+      : []
+  const saleQueries = useQueries({
+    queries: matchedSales.map((sale) => ({
+      queryKey: ['sale', sale.id],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchSale(sale.id, { signal }),
+      staleTime: Number.POSITIVE_INFINITY,
+      ...queryOptions,
+    })),
+  })
+
   useEffect(() => {
     setActive(null)
     setSelectedSaleId(null)
     setPanelOpen(false)
   }, [period.from, period.to])
+
+  const detailsReady =
+    matchedSales.length > 0 &&
+    saleQueries.every(
+      (query) => query.isSuccess && !query.isPending && !query.isFetching,
+    )
+
+  useEffect(() => {
+    if (panelOpen || selectedSaleId === null) return
+    if (returnFocusRef.current?.isConnected) return
+    const trigger = document.querySelector<HTMLElement>(
+      `[data-sale-trigger="${selectedSaleId}"]`,
+    )
+    trigger?.focus()
+  }, [detailsReady, panelOpen, selectedSaleId])
 
   const handleSort = (key: ProductReportMetric) => {
     setSort((current) =>
@@ -565,7 +590,8 @@ export function ProductReportPage({ period }: { period: Period }) {
                       </TableCell>
                       {PRODUCT_REPORT_COLUMNS.map((metric) => {
                         const expanded =
-                          active?.groupKey === key && active.metric === metric
+                          activeForPeriod?.groupKey === key &&
+                          activeForPeriod.metric === metric
                         const contentId = `product-report-detail-${id}-${metric}`
                         const value = groupMetricValue(group, metric)
                         const formatted = formatGroupMetric(group.metrics, metric)
@@ -586,7 +612,7 @@ export function ProductReportPage({ period }: { period: Period }) {
                                   current?.groupKey === key &&
                                   current.metric === metric
                                     ? null
-                                    : { groupKey: key, metric },
+                                    : { groupKey: key, metric, periodKey: currentPeriodKey },
                                 )
                               }
                             >
@@ -596,10 +622,10 @@ export function ProductReportPage({ period }: { period: Period }) {
                         )
                       })}
                     </TableRow>
-                    {active?.groupKey === key && (
+                    {activeForPeriod?.groupKey === key && (
                       <TableRow className="hover:bg-transparent">
                         <TableCell
-                          id={`product-report-detail-${id}-${active.metric}`}
+                          id={`product-report-detail-${id}-${activeForPeriod.metric}`}
                           colSpan={PRODUCT_REPORT_COLUMNS.length + 1}
                           className="bg-muted/40 whitespace-normal"
                         >
@@ -607,24 +633,26 @@ export function ProductReportPage({ period }: { period: Period }) {
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                               <h3 className="font-medium">
                                 {group.name} ·{' '}
-                                {PRODUCT_REPORT_METRIC_LABELS[active.metric]}
+                                {PRODUCT_REPORT_METRIC_LABELS[activeForPeriod.metric]}
                               </h3>
                               <span className="font-medium tabular-nums">
                                 {formatGroupMetric(
                                   group.metrics,
-                                  active.metric,
+                                  activeForPeriod.metric,
                                 )}
                               </span>
                             </div>
                             <DrilldownSummary
                               group={group}
-                              metric={active.metric}
+                              metric={activeForPeriod.metric}
                             />
                             <MetricDrilldown
-                              key={`${key}-${active.metric}-${period.from}-${period.to}`}
+                              key={`${key}-${activeForPeriod.metric}-${currentPeriodKey}`}
                               group={groupsByKey.get(key) ?? group}
-                              metric={active.metric}
-                              period={period}
+                              metric={activeForPeriod.metric}
+                              operations={operations}
+                              sales={matchedSales}
+                              saleQueries={saleQueries}
                               onOpenSale={(saleId, trigger) => {
                                 returnFocusRef.current = trigger
                                 setSelectedSaleId(saleId)

@@ -191,9 +191,44 @@ test('navigation works from the keyboard and the desktop logo stays in place', a
     const navigation = page.getByRole('navigation', { name: 'Основная навигация' })
     await expect(navigation).toHaveCSS('position', 'fixed')
     await expect(navigation).toHaveCSS('bottom', '0px')
-    await expect(navigation.getByRole('link')).toHaveCount(3)
+    await expect(navigation.getByRole('link')).toHaveCount(4)
     const items = navigation.getByRole('listitem')
-    await expect(items).toHaveCount(4)
+    await expect(items).toHaveCount(5)
+    const navigationBox = await navigation.boundingBox()
+    expect(navigationBox).not.toBeNull()
+    const itemBoxes = await items.evaluateAll((elements) =>
+      elements.map((element) => {
+        const rect = element.getBoundingClientRect()
+        return {
+          top: rect.top,
+          bottom: rect.bottom,
+          left: rect.left,
+          right: rect.right,
+          width: rect.width,
+          height: rect.height,
+        }
+      }),
+    )
+    expect(itemBoxes).toHaveLength(5)
+    for (const box of itemBoxes) {
+      expect(box.width).toBeGreaterThan(0)
+      expect(box.height).toBeGreaterThan(0)
+      expect(box.left).toBeGreaterThanOrEqual(0)
+      expect(box.right).toBeLessThanOrEqual(width)
+      expect(box.top).toBeGreaterThanOrEqual(navigationBox!.y - 1)
+      expect(box.bottom).toBeLessThanOrEqual(navigationBox!.y + navigationBox!.height + 1)
+    }
+    expect(new Set(itemBoxes.map((box) => Math.round(box.top))).size).toBe(1)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    const reportLink = navigation.getByRole('link', {
+      name: 'Отчёт по товарам',
+      exact: true,
+    })
+    await expect(reportLink).toBeVisible()
     const addOperation = items.last().getByRole('button', { name: 'Добавить операцию' })
     await expect(addOperation).toHaveAttribute('data-variant', 'ghost')
     await expect(addOperation).toHaveText('Операция')
@@ -209,6 +244,12 @@ test('navigation works from the keyboard and the desktop logo stays in place', a
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Журнал', exact: true })).toBeVisible()
     await expect(journal).toHaveAttribute('aria-current', 'page')
+    await reportLink.focus()
+    await page.keyboard.press('Enter')
+    await expect(
+      page.getByRole('heading', { name: 'Отчёт по товарам', exact: true }),
+    ).toBeVisible()
+    await expect(reportLink).toHaveAttribute('aria-current', 'page')
     return
   }
 

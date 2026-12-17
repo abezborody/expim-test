@@ -179,6 +179,8 @@ test('ranks products by expenses, drills into expenses and profit, and returns f
   await expect(profitDetail).toContainText('06.12.2026')
   await expect(profitDetail).toContainText('WB')
   await expect(profitDetail).toContainText('200 ₽')
+  expect(operationsRequests).toEqual(['?date_from=2026-12-01&date_to=2026-12-07'])
+  expect([...saleRequests].sort()).toEqual([1, 2])
 
   const profitSort = page.getByRole('button', {
     name: 'Сортировать по прибыли',

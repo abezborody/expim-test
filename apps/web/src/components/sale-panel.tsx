@@ -137,6 +137,7 @@ export function SalePanel({
     queryKey: ['sale', saleId],
     queryFn: ({ signal }) => fetchSale(saleId ?? 0, { signal }),
     enabled: open && saleId !== null,
+    staleTime: Number.POSITIVE_INFINITY,
     ...queryOptions,
   })
 
