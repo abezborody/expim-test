@@ -3,7 +3,7 @@
 Запускайте команды из корня репозитория. Playwright вызывает проверки API один раз в проекте desktop. Мобильный проект повторяет браузерные сценарии.
 
 ```sh
-npm run test:e2e -- 01-inventory.spec.ts 02-overview.spec.ts 04-journal.spec.ts
+npm run test:e2e -- 01-inventory.spec.ts 02-overview.spec.ts 03-breakdown.spec.ts 04-journal.spec.ts
 ```
 
 Чтобы проверить API без браузера, запустите нужный сценарий отдельно. Каждый скрипт поднимает собственный FastAPI на свободном порту с временной SQLite.
@@ -11,5 +11,6 @@ npm run test:e2e -- 01-inventory.spec.ts 02-overview.spec.ts 04-journal.spec.ts
 ```sh
 uv run --directory apps/api python ../../tests/acceptance/restart_check.py
 uv run --directory apps/api python ../../tests/acceptance/overview_check.py
+uv run --directory apps/api python ../../tests/acceptance/breakdown_check.py
 uv run --directory apps/api python ../../tests/acceptance/04_journal_check.py
 ```
