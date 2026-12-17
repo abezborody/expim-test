@@ -126,15 +126,15 @@ test('shows the default period overview from the live API and expense categories
   await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-01')
   await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
 
-  await expect(page.getByText('Прибыль', { exact: true })).toBeVisible()
-  await expect(page.getByText('1 610 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('Прибыль', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('1 610 ₽', { exact: true })).toBeVisible()
   await expect(page.getByText('Маржа 23,33%', { exact: true })).toBeVisible()
   await expect(
     page.getByText('Себестоимость 4 000 ₽', { exact: true }),
   ).toBeVisible()
-  await expect(page.getByText('6 900 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('6 900 ₽', { exact: true })).toBeVisible()
   await expect(page.getByText('Продано 5 шт.', { exact: true })).toBeVisible()
-  await expect(page.getByText('1 290 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('1 290 ₽', { exact: true })).toBeVisible()
   await expect(page.getByText('18,70% выручки', { exact: true })).toBeVisible()
   await expect(
     page.getByText('В товаре на 07.12.2026', { exact: true }),
@@ -174,7 +174,7 @@ test('shows zero-sales days 03 and 04 with closing stock and dashed percentages'
   ).toEqual(day04)
 
   await page.goto('/')
-  await expect(page.getByText('1 610 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('1 610 ₽', { exact: true })).toBeVisible()
 
   const end = page.getByLabel('Конец периода')
   await end.focus()
@@ -225,20 +225,20 @@ test('shows 06.12 alone with FIFO cost, expenses, profit and closing stock', asy
   ).toEqual(day06)
 
   await page.goto('/')
-  await expect(page.getByText('1 610 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('1 610 ₽', { exact: true })).toBeVisible()
 
   await page.getByLabel('Начало периода').fill('2026-12-06')
   await page.getByLabel('Конец периода').fill('2026-12-06')
   await expect(
     page.getByText('В товаре на 06.12.2026', { exact: true }),
   ).toBeVisible()
-  await expect(page.getByText('200 ₽', { exact: true })).toBeVisible()
-  await expect(page.getByText('1 500 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('200 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('1 500 ₽', { exact: true })).toBeVisible()
   await expect(page.getByText('Маржа 13,33%', { exact: true })).toBeVisible()
   await expect(
     page.getByText('Себестоимость 1 000 ₽', { exact: true }),
   ).toBeVisible()
-  await expect(page.getByText('300 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('300 ₽', { exact: true })).toBeVisible()
   await expect(page.getByText('20,00% выручки', { exact: true })).toBeVisible()
   await expect(page.getByText('4 000 ₽', { exact: true })).toBeVisible()
   await expect(page.getByText('6 шт.', { exact: true })).toBeVisible()
@@ -270,7 +270,7 @@ test('reversed period returns 422 from the API and shows a retryable error state
   }
 
   await page.goto('/')
-  await expect(page.getByText('1 610 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('1 610 ₽', { exact: true })).toBeVisible()
   await page.getByLabel('Начало периода').fill('2026-12-07')
   await page.getByLabel('Конец периода').fill('2026-12-01')
   await expect(
@@ -327,7 +327,7 @@ test('shows loading, retries a network failure from the keyboard and stays withi
   }
   expect(reached).toBe(true)
   await page.keyboard.press('Enter')
-  await expect(page.getByText('1 610 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('1 610 ₽', { exact: true })).toBeVisible()
   expect(summaryCalls).toBeGreaterThan(callsBeforeRetry)
   await page.unroute('**/api/analytics/summary*')
   await expectNoHorizontalOverflow(page)

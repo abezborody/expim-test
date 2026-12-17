@@ -25,6 +25,7 @@ const summary = {
 }
 
 function renderApp(hash = '/', staleTime = 0) {
+  server.use(http.get('/api/analytics/breakdown', () => HttpResponse.json([])))
   window.history.replaceState(null, '', hash)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, staleTime } },
@@ -69,7 +70,7 @@ it('adds a purchase parsing 12,05 rubles into 1205 kopecks and refreshes the ove
   )
 
   renderApp()
-  expect(await screen.findByText('1 610 ₽')).toBeTruthy()
+  expect(await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')).toBeTruthy()
 
   await userEvent.setup().click(screen.getByRole('button', { name: 'Операция' }))
   const dialog = await screen.findByRole('dialog')
@@ -86,7 +87,7 @@ it('adds a purchase parsing 12,05 rubles into 1205 kopecks and refreshes the ove
     }),
   )
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(await screen.findByText('2 110 ₽')).toBeTruthy()
+  expect(await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('2 110 ₽')).toBeTruthy()
   expect(summaryCalls).toBe(2)
 })
 
@@ -115,7 +116,7 @@ it('sends zero quantity, preserves input and highlights 422 field errors', async
   )
 
   renderApp()
-  await screen.findByText('1 610 ₽')
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Операция' }))
@@ -177,7 +178,7 @@ it('blocks duplicate submissions while the purchase request is pending', async (
   )
 
   renderApp()
-  await screen.findByText('1 610 ₽')
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Операция' }))
@@ -226,7 +227,7 @@ it('keeps entered values after a network failure and retries successfully', asyn
   )
 
   renderApp()
-  await screen.findByText('1 610 ₽')
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Операция' }))
@@ -536,7 +537,7 @@ it('closes the operation dialog with Escape and restores focus to the trigger', 
     http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
   )
   renderApp()
-  await screen.findByText('1 610 ₽')
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
   const trigger = screen.getByRole('button', { name: 'Операция' })
@@ -562,7 +563,7 @@ it('rejects a ruble price with more than two fractional digits and preserves it'
     }),
   )
   renderApp()
-  await screen.findByText('1 610 ₽')
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Операция' }))
@@ -597,7 +598,7 @@ it('shows a retryable catalog error inside the operation dialog', async () => {
     http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
   )
   renderApp()
-  await screen.findByText('1 610 ₽')
+  await within(await screen.findByRole('region', { name: 'Показатели за период' })).findByText('1 610 ₽')
 
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Операция' }))
