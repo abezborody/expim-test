@@ -81,3 +81,10 @@ class SummaryOut(Metrics):
     stock_quantity: int = Field(ge=0)
     stock_value: int = Field(ge=0)
     expense_percent: str | None
+
+
+class BreakdownGroup(BaseModel):
+    key: int | Market
+    name: str
+    metrics: Metrics
+    sale_ids: list[int] = Field(min_length=1)

@@ -15,6 +15,7 @@ from app.database import (
     initialize_database,
 )
 from app.schemas import (
+    BreakdownGroup,
     InventoryItem,
     ProductOut,
     PurchaseInput,
@@ -23,6 +24,7 @@ from app.schemas import (
     SaleOut,
     SummaryOut,
 )
+from app.services.breakdown import get_breakdown as get_breakdown_service
 from app.services.catalog import list_products as list_products_service
 from app.services.inventory import get_inventory as get_inventory_service
 from app.services.operations import add_purchase as add_purchase_service
@@ -82,6 +84,21 @@ def get_summary(
 ) -> dict:
     validate_period(date_from, date_to)
     return get_summary_service(session, date_from, date_to)
+
+
+@router.get(
+    "/analytics/breakdown",
+    response_model=list[BreakdownGroup],
+    tags=["analytics"],
+)
+def get_breakdown(
+    session: SessionDep,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    group_by: Literal["product", "marketplace"] = "product",
+) -> list[dict]:
+    validate_period(date_from, date_to)
+    return get_breakdown_service(session, date_from, date_to, group_by)
 
 
 @router.get(

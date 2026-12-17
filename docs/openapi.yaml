@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: |
     Целевой контракт прототипа. Реализованы GET /health, GET /products, GET /inventory,
-    GET /analytics/summary, GET /operations, GET /sales/{id} и POST /purchases.
+    GET /analytics/summary, GET /analytics/breakdown, GET /operations, GET /sales/{id} и POST /purchases.
     Остальные операции запланированы и помечены x-implemented: false.
     Все денежные поля — целые копейки, проценты — десятичные строки с двумя знаками.
     Даты включительны. Без границ берётся вся история. Остатки считаются на конец периода.
@@ -86,7 +86,7 @@ paths:
   /analytics/breakdown:
     get:
       operationId: getBreakdown
-      x-implemented: false
+      x-implemented: true
       summary: Получить показатели и ссылки на продажи по группам
       parameters:
         - {$ref: '#/components/parameters/From'}
