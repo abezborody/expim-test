@@ -30,3 +30,11 @@ export function formatPercent(value: string | null): string {
 export function formatMarketplace(marketplace: Marketplace): string {
   return marketplace === 'ozon' ? 'Ozon' : 'WB'
 }
+
+export function parseRublesToKopecks(input: string): number | null {
+  const normalized = input.trim().replace(/\s+/g, '')
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(normalized)) return null
+  const [whole = '', fraction = ''] = normalized.split(/[.,]/)
+  const kopecks = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
+  return Number.isSafeInteger(kopecks) ? kopecks : null
+}

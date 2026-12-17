@@ -75,6 +75,13 @@ export interface Purchase {
   unit_cost: number
 }
 
+export interface PurchaseInput {
+  date: string
+  product_id: number
+  quantity: number
+  unit_cost: number
+}
+
 export interface Sale {
   id: number
   kind: 'sale'
@@ -261,6 +268,32 @@ async function getJson<T>(
   return data
 }
 
+async function postJson<T>(
+  path: string,
+  body: unknown,
+  validate: (value: unknown) => value is T,
+): Promise<T> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!response.ok) {
+    let payload: unknown = null
+    try {
+      payload = await response.json()
+    } catch {
+      payload = null
+    }
+    throw new ApiError(response.status, payload)
+  }
+
+  const data: unknown = await response.json()
+  if (!validate(data)) throw new Error('Некорректный ответ API')
+  return data
+}
+
 function isProductList(value: unknown): value is Product[] {
   return Array.isArray(value) && value.every(isProduct)
 }
@@ -339,4 +372,8 @@ export function fetchOperations(
 
 export function fetchSale(id: number, options: { signal: AbortSignal }) {
   return getJson(`/api/sales/${id}`, options, isSaleDetail)
+}
+
+export function createPurchase(input: PurchaseInput) {
+  return postJson('/api/purchases', input, isPurchase)
 }
