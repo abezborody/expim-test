@@ -35,6 +35,13 @@ class Expenses(BaseModel):
     advertising: int = Field(ge=0)
 
 
+class PurchaseInput(BaseModel):
+    date: date
+    product_id: int = Field(ge=1)
+    quantity: int = Field(ge=1)
+    unit_cost: int = Field(ge=0)
+
+
 class PurchaseOut(BaseModel):
     id: int = Field(ge=1)
     kind: Literal["purchase"]

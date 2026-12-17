@@ -17,6 +17,7 @@ from app.database import (
 from app.schemas import (
     InventoryItem,
     ProductOut,
+    PurchaseInput,
     PurchaseOut,
     SaleDetailOut,
     SaleOut,
@@ -24,6 +25,7 @@ from app.schemas import (
 )
 from app.services.catalog import list_products as list_products_service
 from app.services.inventory import get_inventory as get_inventory_service
+from app.services.operations import add_purchase as add_purchase_service
 from app.services.operations import get_sale as get_sale_service
 from app.services.operations import list_operations as list_operations_service
 from app.services.summary import get_summary as get_summary_service
@@ -92,6 +94,32 @@ def list_operations(
 ) -> list[dict]:
     validate_period(date_from, date_to)
     return list_operations_service(session, date_from, date_to)
+
+
+@router.post(
+    "/purchases", response_model=PurchaseOut, status_code=201, tags=["operations"]
+)
+def add_purchase(payload: PurchaseInput, session: SessionDep) -> dict:
+    try:
+        with session.begin():
+            batch = add_purchase_service(
+                session,
+                product_id=payload.product_id,
+                date=payload.date,
+                quantity=payload.quantity,
+                unit_cost=payload.unit_cost,
+            )
+            result = {
+                "id": batch.id,
+                "kind": "purchase",
+                "date": batch.date,
+                "product_id": batch.product_id,
+                "quantity": batch.quantity,
+                "unit_cost": batch.unit_cost,
+            }
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return result
 
 
 @router.get("/sales/{id}", response_model=SaleDetailOut, tags=["sales"])
