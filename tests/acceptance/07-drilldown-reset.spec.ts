@@ -188,9 +188,10 @@ test('group expansion lists only linked sales and opens the same panel as the jo
   await expect(expanded.getByText('04.12.2026')).toHaveCount(0)
 
   const groupTrigger = expanded.getByRole('button', {
-    name: 'Открыть продажу Товар А от 05.12.2026',
+    name: 'Детали продажи Товар А от 05.12.2026',
     exact: true,
   })
+  await expect(groupTrigger).toHaveText('Детали')
   await groupTrigger.focus()
   await expect(groupTrigger).toBeFocused()
   await page.keyboard.press('Enter')
@@ -251,7 +252,7 @@ test('group expansion lists only linked sales and opens the same panel as the jo
     .filter({ hasText: 'Ozon' })
   await expect(saleRow).toHaveCount(1)
   const journalTrigger = saleRow.getByRole('button', {
-    name: 'Открыть продажу Товар А от 05.12.2026',
+    name: 'Продажа · детали Товар А от 05.12.2026',
     exact: true,
   })
   const journalRowIndex = await saleRow.evaluate((element) =>

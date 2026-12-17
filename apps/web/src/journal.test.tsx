@@ -191,7 +191,7 @@ it('opens the shared sale panel with FIFO batches, expenses, profit and margin',
 
   const table = await screen.findByRole('table')
   const saleRow = within(table).getByText('05.12.2026').closest('tr') as HTMLElement
-  await user.click(within(saleRow).getByRole('button', { name: /Открыть продажу/ }))
+  await user.click(within(saleRow).getByRole('button', { name: /Продажа · детали/ }))
 
   const panel = await screen.findByRole('dialog')
   expect(within(panel).getByText('Продажа · Ozon · 05.12.2026')).toBeTruthy()
@@ -225,7 +225,7 @@ it('closes the sale panel on Escape and restores focus to the sale row control',
 
   const table = await screen.findByRole('table')
   const saleRow = within(table).getByText('05.12.2026').closest('tr') as HTMLElement
-  const trigger = within(saleRow).getByRole('button', { name: /Открыть продажу/ })
+  const trigger = within(saleRow).getByRole('button', { name: /Продажа · детали/ })
   trigger.focus()
   await user.keyboard('{Enter}')
 
@@ -253,7 +253,7 @@ it('retries a failed sale detail request', async () => {
 
   const table = await screen.findByRole('table')
   const saleRow = within(table).getByText('05.12.2026').closest('tr') as HTMLElement
-  await user.click(within(saleRow).getByRole('button', { name: /Открыть продажу/ }))
+  await user.click(within(saleRow).getByRole('button', { name: /Продажа · детали/ }))
 
   const panel = await screen.findByRole('dialog')
   expect(await within(panel).findByText('Не удалось загрузить расчёт продажи')).toBeTruthy()

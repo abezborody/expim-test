@@ -188,8 +188,25 @@ test('opens the Ozon sale panel from the keyboard and Escape restores focus, per
   const trigger = saleRow.getByRole('button')
   await expect(trigger).toHaveAttribute(
     'aria-label',
-    'Открыть продажу Товар А от 05.12.2026',
+    'Продажа · детали Товар А от 05.12.2026',
   )
+  await expect(trigger).toHaveText('Продажа · детали')
+  const layout = await trigger.evaluate((button) => {
+    const cell = button.closest('td')!.getBoundingClientRect()
+    const table = button.closest('[data-slot="table-container"]')!.getBoundingClientRect()
+    const purchaseRow = button.closest('tbody')!.rows[0].getBoundingClientRect()
+    const saleRow = button.closest('tr')!.getBoundingClientRect()
+    const bounds = button.getBoundingClientRect()
+
+    return {
+      fitsCell: bounds.left >= cell.left && bounds.right <= cell.right,
+      visibleWithoutHorizontalScroll: bounds.left >= table.left && bounds.right <= table.right,
+      extraRowHeight: saleRow.height - purchaseRow.height,
+    }
+  })
+  expect(layout.fitsCell).toBe(true)
+  expect(layout.visibleWithoutHorizontalScroll).toBe(true)
+  expect(layout.extraRowHeight).toBeLessThanOrEqual(4)
   await trigger.focus()
   await expect(trigger).toBeFocused()
   await page.keyboard.press('Enter')

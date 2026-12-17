@@ -2,6 +2,7 @@ import { Fragment, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react'
 
+import { SaleDetailsButton } from '@/components/sale-details-button'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -590,19 +591,12 @@ function GroupSaleRow({
     >
       <span>{formatDate(sale.date)}</span>
       <span>
-        <Button
+        <SaleDetailsButton
           ref={triggerRef}
-          variant="link"
-          size="sm"
-          className="h-auto p-0 font-medium"
-          aria-label={`Открыть продажу ${groupName} от ${formatDate(sale.date)}`}
-          onClick={(event) => {
-            event.stopPropagation()
-            openSale()
-          }}
-        >
-          Продажа
-        </Button>
+          sale={sale}
+          subject={groupName}
+          onOpen={openSale}
+        />
       </span>
       <span className="text-right tabular-nums">
         {formatQuantity(sale.quantity)}
@@ -772,7 +766,7 @@ function BreakdownTable({
                           <div className="flex flex-col gap-1 py-1">
                             <div className="grid grid-cols-[7rem_6rem_1fr_1fr_1fr] gap-2 px-2 text-xs font-medium text-muted-foreground">
                               <span>Дата</span>
-                              <span>Операция</span>
+                              <span />
                               <span className="text-right">Количество</span>
                               <span className="text-right">Цена</span>
                               <span>Площадка</span>

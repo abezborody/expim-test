@@ -201,9 +201,10 @@ test('ranks products by expenses, drills into expenses and profit, and returns f
   const orderBefore = await reportRows(page).allTextContents()
 
   const saleTrigger = profitDetail.getByRole('button', {
-    name: 'Открыть продажу Товар А от 05.12.2026',
+    name: 'Детали продажи Товар А от 05.12.2026',
     exact: true,
   })
+  await expect(saleTrigger).toHaveText('Детали')
   await saleTrigger.focus()
   await expect(saleTrigger).toBeFocused()
   await page.keyboard.press('Enter')

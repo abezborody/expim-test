@@ -483,7 +483,7 @@ it('refreshes journal, inventory and cached sale details after a purchase', asyn
   const user = userEvent.setup()
   const journalTable = await screen.findByRole('table')
   const saleRow = within(journalTable).getByText('05.12.2026').closest('tr') as HTMLElement
-  await user.click(within(saleRow).getByRole('button', { name: /Открыть продажу/ }))
+  await user.click(within(saleRow).getByRole('button', { name: /Продажа · детали/ }))
   const initialPanel = await screen.findByRole('dialog')
   expect(await within(initialPanel).findByText('650 ₽')).toBeTruthy()
   await user.keyboard('{Escape}')
@@ -515,7 +515,7 @@ it('refreshes journal, inventory and cached sale details after a purchase', asyn
   expect(await within(updatedTable).findByText('02.12.2026')).toBeTruthy()
 
   const updatedSaleRow = within(updatedTable).getByText('05.12.2026').closest('tr') as HTMLElement
-  await user.click(within(updatedSaleRow).getByRole('button', { name: /Открыть продажу/ }))
+  await user.click(within(updatedSaleRow).getByRole('button', { name: /Продажа · детали/ }))
   const updatedPanel = await screen.findByRole('dialog')
   await waitFor(() => expect(saleCalls).toBe(2))
   expect(await within(updatedPanel).findByText('1 150 ₽')).toBeTruthy()

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter } from 'lucide-react'
 
+import { SaleDetailsButton } from '@/components/sale-details-button'
 import { SalePanel } from '@/components/sale-panel'
 import { Button } from '@/components/ui/button'
 import {
@@ -196,19 +197,13 @@ function OperationRow({
     >
       <TableCell>{formatDate(operation.date)}</TableCell>
       <TableCell>
-        <Button
+        <SaleDetailsButton
           ref={triggerRef}
-          variant="link"
-          size="sm"
-          className="h-auto p-0 font-medium"
-          aria-label={`Открыть продажу ${name} от ${formatDate(operation.date)}`}
-          onClick={(event) => {
-            event.stopPropagation()
-            openSale()
-          }}
-        >
-          Продажа
-        </Button>
+          sale={operation}
+          subject={name}
+          showOperationType
+          onOpen={openSale}
+        />
       </TableCell>
       <TableCell>{name}</TableCell>
       <TableCell className="text-right tabular-nums">

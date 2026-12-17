@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 
+import { SaleDetailsButton } from '@/components/sale-details-button'
 import { SalePanel } from '@/components/sale-panel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -213,20 +214,12 @@ function DrilldownSaleRow({
       <span>{formatDate(sale.date)}</span>
       <span>{formatMarketplace(sale.marketplace)}</span>
       <span>
-        <Button
+        <SaleDetailsButton
           ref={triggerRef}
-          variant="link"
-          size="sm"
-          className="h-auto p-0 font-medium"
-          aria-label={`Открыть продажу ${groupName} от ${formatDate(sale.date)}`}
-          data-sale-trigger={sale.id}
-          onClick={(event) => {
-            event.stopPropagation()
-            openSale()
-          }}
-        >
-          Продажа
-        </Button>
+          sale={sale}
+          subject={groupName}
+          onOpen={openSale}
+        />
       </span>
       {metric === 'profit' ? (
         <>
@@ -335,7 +328,7 @@ function MetricDrilldown({
       >
         <span>Дата</span>
         <span>Площадка</span>
-        <span>Операция</span>
+        <span />
         {metric === 'profit' ? (
           <>
             <span className="text-right">Выручка</span>

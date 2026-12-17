@@ -146,7 +146,7 @@ test('keyboard path from the overview group reaches FIFO batches and restores fo
   expect(contentId).toBeTruthy()
   const expanded = page.locator(`#${contentId}`)
   const trigger = expanded.getByRole('button', {
-    name: 'Открыть продажу Товар А от 05.12.2026',
+    name: 'Детали продажи Товар А от 05.12.2026',
     exact: true,
   })
   await focusByKeyboard(page, trigger)

@@ -500,7 +500,7 @@ it('opens the shared sale panel with FIFO batches and restores focus, expansion 
   await user.click(metricButton('Товар А', 'Прибыль'))
   const detail = document.getElementById('product-report-detail-1-profit')!
   const trigger = await within(detail).findByRole('button', {
-    name: 'Открыть продажу Товар А от 05.12.2026',
+    name: 'Детали продажи Товар А от 05.12.2026',
   })
   trigger.focus()
   await user.keyboard('{Enter}')

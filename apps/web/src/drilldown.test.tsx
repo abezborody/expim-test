@@ -252,7 +252,7 @@ it('expands only sales from group sale_ids, opens the shared sale panel and rest
   expect(within(expanded).queryByText('04.12.2026')).toBeNull()
   expect(within(expanded).queryByText('Поступление')).toBeNull()
 
-  const trigger = within(expanded).getByRole('button', { name: /Открыть продажу.*05\.12\.2026/ })
+  const trigger = within(expanded).getByRole('button', { name: /Детали продажи.*05\.12\.2026/ })
   trigger.focus()
   await user.keyboard('{Enter}')
 
