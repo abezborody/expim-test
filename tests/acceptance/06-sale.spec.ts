@@ -70,17 +70,19 @@ async function chooseByKeyboard(
   await page.keyboard.press('Enter')
   const option = page.getByRole('option', { name: optionName, exact: true })
   await expect(option).toBeVisible()
-  for (let index = 0; index < 12; index += 1) {
+  const highlightedText = async () => {
     const highlighted = page.locator('[role="option"][data-highlighted]')
-    const count = await highlighted.count()
-    if (
-      count > 0 &&
-      (await highlighted.first().textContent())?.trim() === optionName
-    ) {
-      break
-    }
-    await page.keyboard.press('ArrowDown')
+    if ((await highlighted.count()) === 0) return null
+    return (await highlighted.first().textContent())?.trim() ?? null
   }
+  await expect.poll(highlightedText).not.toBeNull()
+  for (let index = 0; index < 12; index += 1) {
+    const current = await highlightedText()
+    if (current === optionName) break
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(highlightedText).not.toBe(current)
+  }
+  expect(await highlightedText()).toBe(optionName)
   await page.keyboard.press('Enter')
   await expect(option).toHaveCount(0)
 }
