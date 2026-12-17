@@ -6,6 +6,7 @@ import { InventoryPage } from '@/components/inventory-page'
 import { JournalPage } from '@/components/journal-page'
 import { OperationDialog } from '@/components/operation-dialog'
 import { OverviewPage } from '@/components/overview-page'
+import { ProductReportPage } from '@/components/product-report-page'
 import { PeriodPicker } from '@/components/period-picker'
 import { SiteHeader } from '@/components/site-header'
 import { Button } from '@/components/ui/button'
@@ -31,6 +32,9 @@ function readLocation(hash = window.location.hash): LocationState {
   }
   if (hash === '#inventory') {
     return { route: 'inventory', journalMetric: null }
+  }
+  if (hash === '#report') {
+    return { route: 'report', journalMetric: null }
   }
   return { route: 'overview', journalMetric: null }
 }
@@ -65,6 +69,7 @@ export function App() {
     overview: 'Финансовый обзор',
     inventory: 'Остатки',
     journal: journalMetric ? 'Журнал продаж' : 'Журнал',
+    report: 'Отчёт по товарам',
   }[route]
 
   const handleOperationCreated = (operation: Operation) => {
@@ -125,6 +130,8 @@ export function App() {
           <div key={resetVersion} className="flex flex-1 flex-col gap-4 md:gap-6">
             {route === 'inventory' ? (
               <InventoryPage period={period} />
+            ) : route === 'report' ? (
+              <ProductReportPage period={period} />
             ) : route === 'journal' ? (
               <JournalPage key={journalMetric ?? 'all'} period={period} metric={journalMetric} />
             ) : (

@@ -1,4 +1,9 @@
-import { IconLayoutDashboard, IconListDetails, IconPackage } from '@tabler/icons-react'
+import {
+  IconLayoutDashboard,
+  IconListDetails,
+  IconPackage,
+  IconReportAnalytics,
+} from '@tabler/icons-react'
 import type { ComponentProps } from 'react'
 
 import { NavMain } from '@/components/nav-main'
@@ -11,7 +16,7 @@ import {
 } from '@/components/ui/sidebar'
 import { cn } from '@/lib/utils'
 
-export type AppRoute = 'overview' | 'inventory' | 'journal'
+export type AppRoute = 'overview' | 'inventory' | 'journal' | 'report'
 
 const navMain = [
   {
@@ -29,10 +34,15 @@ const navMain = [
     url: '#inventory',
     icon: IconPackage,
   },
+  {
+    title: 'Отчёт по товарам',
+    url: '#report',
+    icon: IconReportAnalytics,
+  },
 ]
 
 const mobileNavItemClassName =
-  'flex h-full w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-xs font-medium text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring'
+  'flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-center text-xs leading-tight font-medium text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring'
 
 export function AppSidebar({
   route,
@@ -50,7 +60,7 @@ export function AppSidebar({
         aria-label="Основная навигация"
         className="fixed inset-x-0 bottom-0 z-30 border-t bg-sidebar px-2 pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <ul className="mx-auto grid min-h-16 max-w-md grid-cols-4 gap-1 py-1.5">
+        <ul className="mx-auto grid min-h-16 max-w-md grid-cols-5 gap-1 py-1.5">
           {items.map((item) => (
             <li key={item.url}>
               <a
