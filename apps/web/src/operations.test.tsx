@@ -755,10 +755,10 @@ it('shows the 409 shortage product, first problem sale date, requested and avail
   await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
 
   const alert = await within(dialog).findByRole('alert')
-  expect(alert.textContent).toContain('Товар А')
-  expect(alert.textContent).toContain('07.12.2026')
-  expect(alert.textContent).toContain('1 шт.')
-  expect(alert.textContent).toContain('3 шт.')
+  expect(alert.textContent).toBe(
+    'Недостаточно товара Товар А на 07.12.2026. Доступно 1 шт., запрошено 3 шт.',
+  )
+  expect(alert.textContent).not.toContain('..')
   expect(screen.getByRole('dialog')).toBeTruthy()
   expect((within(dialog).getByLabelText('Дата') as HTMLInputElement).value).toBe('2026-12-07')
   expect(within(dialog).getByLabelText('Товар').textContent).toContain('Товар А')

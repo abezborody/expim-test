@@ -205,7 +205,7 @@ export function OperationDialog({
           )
           const name = product ? product.name : `Товар #${shortage.product_id}`
           setSubmitError(
-            `Недостаточно товара ${name} на ${formatDate(shortage.date)}. Доступно ${formatQuantity(shortage.available)}, запрошено ${formatQuantity(shortage.requested)}.`,
+            `Недостаточно товара ${name} на ${formatDate(shortage.date)}. Доступно ${formatQuantity(shortage.available)}, запрошено ${formatQuantity(shortage.requested)}`,
           )
         } else {
           setSubmitError(
