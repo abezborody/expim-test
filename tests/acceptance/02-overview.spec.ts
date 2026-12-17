@@ -139,7 +139,7 @@ test('shows the default period overview from the live API and expense categories
   await expect(
     page.getByText('В товаре на 07.12.2026', { exact: true }),
   ).toBeVisible()
-  await expect(page.getByText('2 800 ₽', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Показатели за период' }).getByText('2 800 ₽', { exact: true })).toBeVisible()
   await expect(page.getByText('4 шт.', { exact: true })).toBeVisible()
 
   await expect(
