@@ -1,23 +1,41 @@
-import { useState } from 'react'
-import { AppSidebar } from '@/components/app-sidebar'
+import { useEffect, useState } from 'react'
+import { AppSidebar, type AppRoute } from '@/components/app-sidebar'
 import { InventoryPage } from '@/components/inventory-page'
+import { OverviewPage } from '@/components/overview-page'
 import { PeriodPicker } from '@/components/period-picker'
 import { SiteHeader } from '@/components/site-header'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { DEFAULT_PERIOD, type Period } from '@/lib/period'
 
+function readRoute(): AppRoute {
+  return window.location.hash === '#inventory' ? 'inventory' : 'overview'
+}
+
 export function App() {
+  const [route, setRoute] = useState<AppRoute>(readRoute)
   const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD)
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(readRoute())
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  const title = route === 'inventory' ? 'Остатки' : 'Финансовый обзор'
 
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar route={route} />
       <SidebarInset>
-        <SiteHeader title="Остатки">
+        <SiteHeader title={title}>
           <PeriodPicker period={period} onChange={setPeriod} />
         </SiteHeader>
         <div className="@container/main flex flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
-          <InventoryPage period={period} />
+          {route === 'inventory' ? (
+            <InventoryPage period={period} />
+          ) : (
+            <OverviewPage period={period} />
+          )}
         </div>
       </SidebarInset>
     </SidebarProvider>

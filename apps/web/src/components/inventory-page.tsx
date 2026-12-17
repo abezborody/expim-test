@@ -142,13 +142,12 @@ export function InventoryPage({ period }: { period: Period }) {
     ...queryOptions,
   })
   const inventory = useQuery({
-    queryKey: ['inventory', { date_to: period.to }],
-    queryFn: ({ signal }) => fetchInventory(period.to, { signal }),
-    enabled: period.to !== '',
+    queryKey: ['inventory', { date_to: period.to || null }],
+    queryFn: ({ signal }) => fetchInventory(period.to || undefined, { signal }),
     ...queryOptions,
   })
 
-  if (products.isPending || (inventory.isPending && period.to !== '')) {
+  if (products.isPending || inventory.isPending) {
     return <LoadingInventory />
   }
 
@@ -187,7 +186,9 @@ export function InventoryPage({ period }: { period: Period }) {
         <CardTitle>Общий склад Ozon и WB</CardTitle>
         <CardDescription>Товары с положительным остатком</CardDescription>
         <CardAction>
-          <span className="text-sm text-muted-foreground">на {formatDate(period.to)}</span>
+          <span className="text-sm text-muted-foreground">
+            {period.to ? `на ${formatDate(period.to)}` : 'на последнюю операцию'}
+          </span>
         </CardAction>
       </CardHeader>
       <CardContent>

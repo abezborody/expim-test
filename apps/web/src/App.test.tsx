@@ -33,6 +33,7 @@ const inventory = [
 ]
 
 function renderApp() {
+  window.history.replaceState(null, '', '/#inventory')
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })

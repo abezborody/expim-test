@@ -1,4 +1,4 @@
-import { IconPackage } from '@tabler/icons-react'
+import { IconLayoutDashboard, IconPackage } from '@tabler/icons-react'
 import type * as React from 'react'
 
 import { NavMain } from '@/components/nav-main'
@@ -11,23 +11,32 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 
+export type AppRoute = 'overview' | 'inventory'
+
 const navMain = [
+  {
+    title: 'Обзор',
+    url: '#overview',
+    icon: IconLayoutDashboard,
+  },
   {
     title: 'Остатки',
     url: '#inventory',
     icon: IconPackage,
-    isActive: true,
   },
 ]
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+export function AppSidebar({
+  route,
+  ...props
+}: React.ComponentProps<typeof Sidebar> & { route: AppRoute }) {
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
-              <a href="#inventory" aria-label="EXPIM">
+              <a href="#overview" aria-label="EXPIM">
                 <span className="flex size-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
                   E
                 </span>
@@ -40,7 +49,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navMain} />
+        <NavMain
+          items={navMain.map((item) => ({
+            ...item,
+            isActive: item.url === `#${route}`,
+          }))}
+        />
       </SidebarContent>
     </Sidebar>
   )

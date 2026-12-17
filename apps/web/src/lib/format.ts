@@ -19,3 +19,8 @@ export function formatDate(date: string): string {
   if (!year || !month || !day) return date
   return `${day}.${month}.${year}`
 }
+
+export function formatPercent(percent: string | null): string {
+  if (percent === null) return '—'
+  return `${percent.replace(/^-/, '−').replace('.', ',')}%`
+}
