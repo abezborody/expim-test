@@ -24,6 +24,7 @@ import {
   fetchProducts,
   type Operation,
   type Product,
+  type Sale,
 } from '@/lib/api'
 import {
   formatDate,
@@ -31,6 +32,10 @@ import {
   formatMoney,
   formatQuantity,
 } from '@/lib/format'
+import {
+  JOURNAL_METRIC_LABELS,
+  type JournalMetric,
+} from '@/lib/journal-view'
 import type { Period } from '@/lib/period'
 
 const queryOptions = {
@@ -110,12 +115,14 @@ function OperationRow({
   )
 }
 
-function LoadingJournal() {
+function LoadingJournal({ salesOnly }: { salesOnly: boolean }) {
   return (
     <Card aria-busy="true">
       <CardHeader>
-        <CardTitle>Операции за период</CardTitle>
-        <CardDescription role="status">Загрузка журнала…</CardDescription>
+        <CardTitle>{salesOnly ? 'Продажи за период' : 'Операции за период'}</CardTitle>
+        <CardDescription role="status">
+          {salesOnly ? 'Загрузка продаж…' : 'Загрузка журнала…'}
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
         <Skeleton className="h-8 w-full" />
@@ -126,10 +133,18 @@ function LoadingJournal() {
   )
 }
 
-export function JournalPage({ period }: { period: Period }) {
+export function JournalPage({
+  period,
+  metric,
+}: {
+  period: Period
+  metric: JournalMetric | null
+}) {
   const [selectedSaleId, setSelectedSaleId] = useState<number | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
   const returnFocusRef = useRef<HTMLElement | null>(null)
+  const salesOnly = metric !== null
+  const metricLabel = metric ? JOURNAL_METRIC_LABELS[metric] : null
 
   const products = useQuery({
     queryKey: ['products'],
@@ -147,7 +162,7 @@ export function JournalPage({ period }: { period: Period }) {
   })
 
   if (products.isPending || operations.isPending) {
-    return <LoadingJournal />
+    return <LoadingJournal salesOnly={salesOnly} />
   }
 
   if (products.isError || operations.isError) {
@@ -155,8 +170,12 @@ export function JournalPage({ period }: { period: Period }) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Операции за период</CardTitle>
-          <CardDescription>Не удалось загрузить журнал</CardDescription>
+          <CardTitle>
+            {salesOnly ? 'Продажи за период' : 'Операции за период'}
+          </CardTitle>
+          <CardDescription>
+            {salesOnly ? 'Не удалось загрузить продажи' : 'Не удалось загрузить журнал'}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <p role="alert" className="mb-4 text-sm text-destructive">
@@ -176,7 +195,10 @@ export function JournalPage({ period }: { period: Period }) {
     )
   }
 
-  const items = operations.data ?? []
+  const allItems = operations.data ?? []
+  const items = metric
+    ? allItems.filter((operation): operation is Sale => operation.kind === 'sale')
+    : allItems
   const productsById = new Map(
     (products.data ?? []).map((product) => [product.id, product]),
   )
@@ -185,13 +207,24 @@ export function JournalPage({ period }: { period: Period }) {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Операции за период</CardTitle>
-          <CardDescription>Поступления и продажи по датам</CardDescription>
+          <h2
+            data-slot="card-title"
+            className="leading-none font-semibold"
+          >
+            {metric ? `Продажи · ${metricLabel}` : 'Операции за период'}
+          </h2>
+          <CardDescription>
+            {metric
+              ? `Показатель: ${metricLabel}`
+              : 'Поступления и продажи по датам'}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {items.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              За этот период операций нет
+              {salesOnly
+                ? 'За этот период продаж нет'
+                : 'За этот период операций нет'}
             </p>
           ) : (
             <Table>

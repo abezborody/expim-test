@@ -419,3 +419,19 @@ export function parseShortage(body: unknown): Shortage | null {
     requested: body.requested,
   }
 }
+
+export async function resetDemo(): Promise<void> {
+  const response = await fetch('/api/demo/reset', {
+    method: 'POST',
+    signal: AbortSignal.timeout(5000),
+  })
+  if (response.status !== 204) {
+    let body: unknown = null
+    try {
+      body = await response.json()
+    } catch {
+      body = null
+    }
+    throw new ApiError(response.status, body)
+  }
+}

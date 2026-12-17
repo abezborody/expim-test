@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { AppSidebar, type AppRoute } from '@/components/app-sidebar'
+import { DemoMenu } from '@/components/demo-menu'
 import { InventoryPage } from '@/components/inventory-page'
 import { JournalPage } from '@/components/journal-page'
 import { OperationDialog } from '@/components/operation-dialog'
@@ -10,28 +12,56 @@ import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import type { Operation } from '@/lib/api'
 import { formatDate } from '@/lib/format'
+import {
+  parseJournalMetric,
+  type JournalMetric,
+} from '@/lib/journal-view'
 import { DEFAULT_PERIOD, type Period } from '@/lib/period'
 
-function readRoute(): AppRoute {
-  if (window.location.hash === '#journal') return 'journal'
-  return window.location.hash === '#inventory' ? 'inventory' : 'overview'
+interface LocationState {
+  route: AppRoute
+  journalMetric: JournalMetric | null
+}
+
+function readLocation(hash = window.location.hash): LocationState {
+  if (hash.startsWith('#journal')) {
+    const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : ''
+    const metric = parseJournalMetric(new URLSearchParams(query).get('metric'))
+    return { route: 'journal', journalMetric: metric }
+  }
+  if (hash === '#inventory') {
+    return { route: 'inventory', journalMetric: null }
+  }
+  return { route: 'overview', journalMetric: null }
 }
 
 export function App() {
-  const [route, setRoute] = useState<AppRoute>(readRoute)
+  const queryClient = useQueryClient()
+  const [location, setLocation] = useState<LocationState>(() => readLocation())
   const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD)
   const [outsideNotice, setOutsideNotice] = useState<{
     kind: Operation['kind']
     date: string
   } | null>(null)
+  const [resetVersion, setResetVersion] = useState(0)
 
   useEffect(() => {
-    const onHashChange = () => setRoute(readRoute())
+    const onHashChange = () => setLocation(readLocation())
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
-  const title = { overview: 'Финансовый обзор', inventory: 'Остатки', journal: 'Журнал' }[route]
+  const navigate = (hash: string) => {
+    if (window.location.hash !== hash) window.location.hash = hash
+    setLocation(readLocation(hash))
+  }
+
+  const { route, journalMetric } = location
+  const title = {
+    overview: 'Финансовый обзор',
+    inventory: 'Остатки',
+    journal: journalMetric ? 'Журнал продаж' : 'Журнал',
+  }[route]
 
   const handleOperationCreated = (operation: Operation) => {
     const outside =
@@ -48,10 +78,14 @@ export function App() {
       to: current.to && date > current.to ? date : current.to,
     }))
     setOutsideNotice(null)
-    setRoute('journal')
-    if (window.location.hash !== '#journal') {
-      window.location.hash = '#journal'
-    }
+    navigate('#journal')
+  }
+
+  const handleDemoReset = () => {
+    queryClient.removeQueries()
+    setPeriod(DEFAULT_PERIOD)
+    setOutsideNotice(null)
+    setResetVersion((version) => version + 1)
   }
 
   return (
@@ -61,6 +95,7 @@ export function App() {
         <SiteHeader title={title}>
           <PeriodPicker period={period} onChange={setPeriod} />
           <OperationDialog period={period} onCreated={handleOperationCreated} />
+          <DemoMenu onReset={handleDemoReset} />
         </SiteHeader>
         <div className="@container/main flex flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
           {outsideNotice && (
@@ -82,13 +117,19 @@ export function App() {
               </Button>
             </div>
           )}
-          {route === 'inventory' ? (
-            <InventoryPage period={period} />
-          ) : route === 'journal' ? (
-            <JournalPage period={period} />
-          ) : (
-            <OverviewPage period={period} />
-          )}
+          <div key={resetVersion} className="flex flex-1 flex-col gap-4 md:gap-6">
+            {route === 'inventory' ? (
+              <InventoryPage period={period} />
+            ) : route === 'journal' ? (
+              <JournalPage period={period} metric={journalMetric} />
+            ) : (
+              <OverviewPage
+                period={period}
+                onOpenMetric={(metric) => navigate(`#journal?metric=${metric}`)}
+                onOpenInventory={() => navigate('#inventory')}
+              />
+            )}
+          </div>
         </div>
       </SidebarInset>
     </SidebarProvider>

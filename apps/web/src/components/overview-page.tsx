@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -26,6 +26,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart'
+import { SalePanel } from '@/components/sale-panel'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -39,12 +40,22 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   fetchBreakdown,
+  fetchOperations,
   fetchSummary,
   type BreakdownGroup,
   type GroupBy,
+  type Operation,
+  type Sale,
   type Summary,
 } from '@/lib/api'
-import { formatDate, formatMoney, formatPercent, formatQuantity } from '@/lib/format'
+import {
+  formatDate,
+  formatMarketplace,
+  formatMoney,
+  formatPercent,
+  formatQuantity,
+} from '@/lib/format'
+import type { JournalMetric } from '@/lib/journal-view'
 import type { Period } from '@/lib/period'
 
 const queryOptions = {
@@ -129,26 +140,58 @@ function SummaryCard({
   title,
   value,
   details,
+  onClick,
 }: {
   title: string
   value: string
   details: string[]
+  onClick?: () => void
 }) {
-  return (
-    <Card className="gap-3 py-4 md:py-5">
-      <CardHeader className="px-4 md:px-5">
-        <CardTitle className="text-sm font-medium text-muted-foreground">
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="px-4 md:px-5">
+  const content = (
+    <>
+      <div className="px-4 md:px-5">
+        <div className="text-sm font-medium text-muted-foreground">{title}</div>
+      </div>
+      <div className="px-4 md:px-5">
         <div className="text-2xl font-semibold tabular-nums">{value}</div>
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
           {details.map((detail) => (
             <span key={detail}>{detail}</span>
           ))}
         </div>
-      </CardContent>
+      </div>
+    </>
+  )
+
+  if (!onClick) {
+    return (
+      <Card className="gap-3 py-4 md:py-5">
+        <CardHeader className="px-4 md:px-5">
+          <CardTitle className="text-sm font-medium text-muted-foreground">
+            {title}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="px-4 md:px-5">
+          <div className="text-2xl font-semibold tabular-nums">{value}</div>
+          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+            {details.map((detail) => (
+              <span key={detail}>{detail}</span>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <Card className="gap-0 overflow-hidden p-0 transition-colors hover:bg-accent/40">
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex h-full w-full flex-col gap-3 px-4 py-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:px-5 md:py-5"
+      >
+        {content}
+      </button>
     </Card>
   )
 }
@@ -379,20 +422,106 @@ function SortableHead({
   )
 }
 
+function groupKey(group: BreakdownGroup) {
+  return `${typeof group.key}-${String(group.key)}`
+}
+
+function groupSales(
+  group: BreakdownGroup,
+  operations: Operation[] | undefined,
+): Sale[] {
+  const saleIds = new Set(group.sale_ids)
+  return (operations ?? []).filter(
+    (operation): operation is Sale =>
+      operation.kind === 'sale' && saleIds.has(operation.id),
+  )
+}
+
+function GroupSaleRow({
+  sale,
+  groupName,
+  onOpenSale,
+}: {
+  sale: Sale
+  groupName: string
+  onOpenSale: (saleId: number, trigger: HTMLElement) => void
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const openSale = () => {
+    if (triggerRef.current) onOpenSale(sale.id, triggerRef.current)
+  }
+
+  return (
+    <div
+      className="grid cursor-pointer grid-cols-[7rem_6rem_1fr_1fr_1fr] items-center gap-2 border-b px-2 py-1.5 text-sm last:border-b-0 hover:bg-muted/60"
+      onClick={openSale}
+    >
+      <span>{formatDate(sale.date)}</span>
+      <span>
+        <Button
+          ref={triggerRef}
+          variant="link"
+          size="sm"
+          className="h-auto p-0 font-medium"
+          aria-label={`Открыть продажу ${groupName} от ${formatDate(sale.date)}`}
+          onClick={(event) => {
+            event.stopPropagation()
+            openSale()
+          }}
+        >
+          Продажа
+        </Button>
+      </span>
+      <span className="text-right tabular-nums">
+        {formatQuantity(sale.quantity)}
+      </span>
+      <span className="text-right tabular-nums">
+        {formatMoney(sale.unit_price)}
+      </span>
+      <span>{formatMarketplace(sale.marketplace)}</span>
+    </div>
+  )
+}
+
 function BreakdownTable({
   groups,
   summary,
   groupBy,
   sort,
   onSort,
+  period,
+  onOpenSale,
 }: {
   groups: BreakdownGroup[]
   summary: Summary
   groupBy: GroupBy
   sort: SortState
   onSort: (key: SortKey) => void
+  period: Period
+  onOpenSale: (saleId: number, trigger: HTMLElement) => void
 }) {
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const rows = sortGroups(groups, sort)
+  const hasExpanded = expanded.size > 0
+  const operations = useQuery({
+    queryKey: [
+      'operations',
+      { date_from: period.from, date_to: period.to },
+    ],
+    queryFn: ({ signal }) =>
+      fetchOperations(period.from, period.to, { signal }),
+    enabled: hasExpanded,
+    ...queryOptions,
+  })
+
+  const toggleGroup = (key: string) => {
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
 
   return (
     <Card>
@@ -427,26 +556,105 @@ function BreakdownTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((group) => (
-              <TableRow key={String(group.key)}>
-                <TableCell className="font-medium">{group.name}</TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatMoney(group.metrics.revenue)}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatMoney(group.metrics.cost)}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatMoney(group.metrics.expense_total)}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatMoney(group.metrics.profit)}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatPercent(group.metrics.margin_percent)}
-                </TableCell>
-              </TableRow>
-            ))}
+            {rows.map((group) => {
+              const key = groupKey(group)
+              const open = expanded.has(key)
+              const contentId = `breakdown-sales-${key}`
+              const sales = open ? groupSales(group, operations.data) : []
+              return (
+                <Fragment key={key}>
+                  <TableRow>
+                    <TableCell>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-3 h-auto max-w-full items-center gap-1.5 whitespace-normal px-3 py-1.5 text-left"
+                        aria-label={`Продажи группы ${group.name}`}
+                        aria-expanded={open}
+                        aria-controls={contentId}
+                        onClick={() => toggleGroup(key)}
+                      >
+                        <ChevronRight
+                          aria-hidden="true"
+                          className={
+                            open
+                              ? 'size-4 rotate-90 transition-transform'
+                              : 'size-4 transition-transform'
+                          }
+                        />
+                        <span className="font-medium">{group.name}</span>
+                      </Button>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(group.metrics.revenue)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(group.metrics.cost)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(group.metrics.expense_total)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(group.metrics.profit)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatPercent(group.metrics.margin_percent)}
+                    </TableCell>
+                  </TableRow>
+                  {open && (
+                    <TableRow id={contentId} className="hover:bg-transparent">
+                      <TableCell colSpan={6} className="bg-muted/40">
+                        {operations.isPending ? (
+                          <p
+                            role="status"
+                            className="py-2 text-sm text-muted-foreground"
+                          >
+                            Загрузка продаж…
+                          </p>
+                        ) : operations.isError ? (
+                          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+                            <p role="alert" className="text-sm text-destructive">
+                              Не удалось загрузить продажи
+                            </p>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              disabled={operations.isFetching}
+                              onClick={() => void operations.refetch()}
+                            >
+                              Повторить
+                            </Button>
+                          </div>
+                        ) : sales.length === 0 ? (
+                          <p className="py-2 text-sm text-muted-foreground">
+                            В группе нет продаж
+                          </p>
+                        ) : (
+                          <div className="flex flex-col gap-1 py-1">
+                            <div className="grid grid-cols-[7rem_6rem_1fr_1fr_1fr] gap-2 px-2 text-xs font-medium text-muted-foreground">
+                              <span>Дата</span>
+                              <span>Тип</span>
+                              <span className="text-right">Количество</span>
+                              <span className="text-right">Цена</span>
+                              <span>Площадка</span>
+                            </div>
+                            {sales.map((sale) => (
+                              <GroupSaleRow
+                                key={`sale-${sale.id}`}
+                                sale={sale}
+                                groupName={group.name}
+                                onOpenSale={onOpenSale}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              )
+            })}
           </TableBody>
           <TableFooter>
             <TableRow>
@@ -536,9 +744,20 @@ function LoadingBreakdown() {
   )
 }
 
-export function OverviewPage({ period }: { period: Period }) {
+export function OverviewPage({
+  period,
+  onOpenMetric,
+  onOpenInventory,
+}: {
+  period: Period
+  onOpenMetric: (metric: JournalMetric) => void
+  onOpenInventory: () => void
+}) {
   const [groupBy, setGroupBy] = useState<GroupBy>('product')
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT)
+  const [selectedSaleId, setSelectedSaleId] = useState<number | null>(null)
+  const [panelOpen, setPanelOpen] = useState(false)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
 
   const summary = useQuery({
     queryKey: ['summary', { date_from: period.from, date_to: period.to }],
@@ -609,21 +828,25 @@ export function OverviewPage({ period }: { period: Period }) {
             `Маржа ${formatPercent(data.margin_percent)}`,
             `Себестоимость ${formatMoney(data.cost)}`,
           ]}
+          onClick={() => onOpenMetric('profit')}
         />
         <SummaryCard
           title="Выручка"
           value={formatMoney(data.revenue)}
           details={[`Продано ${formatQuantity(data.sold_quantity)}`]}
+          onClick={() => onOpenMetric('revenue')}
         />
         <SummaryCard
           title="Расходы"
           value={formatMoney(data.expense_total)}
           details={[`${formatPercent(data.expense_percent)} выручки`]}
+          onClick={() => onOpenMetric('expense_total')}
         />
         <SummaryCard
           title={stockTitle}
           value={formatMoney(data.stock_value)}
           details={[formatQuantity(data.stock_quantity)]}
+          onClick={onOpenInventory}
         />
       </section>
 
@@ -682,9 +905,21 @@ export function OverviewPage({ period }: { period: Period }) {
             groupBy={groupBy}
             sort={sort}
             onSort={handleSort}
+            period={period}
+            onOpenSale={(saleId, trigger) => {
+              returnFocusRef.current = trigger
+              setSelectedSaleId(saleId)
+              setPanelOpen(true)
+            }}
           />
         </>
       )}
+      <SalePanel
+        saleId={selectedSaleId}
+        open={panelOpen}
+        onOpenChange={setPanelOpen}
+        returnFocusRef={returnFocusRef}
+      />
     </div>
   )
 }
