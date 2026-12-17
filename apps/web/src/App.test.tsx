@@ -212,3 +212,60 @@ it('treats an invalid inventory payload as an error that can be retried', async 
   await user.click(screen.getByRole('button', { name: 'Повторить' }))
   expect(await screen.findByText('Товар А')).toBeTruthy()
 })
+
+it('restores focus to the menu trigger when closing the mobile sidebar with Escape', async () => {
+  const user = userEvent.setup()
+  useApiHandlers()
+  const originalWidth = window.innerWidth
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    writable: true,
+    value: 390,
+  })
+
+  try {
+    renderApp()
+    await screen.findByText('Товар А')
+
+    const trigger = screen.getByRole('button', { name: 'Открыть меню' })
+    trigger.focus()
+    expect(document.activeElement).toBe(trigger)
+
+    await user.keyboard('{Enter}')
+    const sheet = await screen.findByRole('dialog')
+    expect(sheet.getAttribute('data-mobile')).toBe('true')
+    await waitFor(() =>
+      expect(document.activeElement?.closest('[data-mobile="true"]')).toBeTruthy(),
+    )
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(trigger)
+  } finally {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: originalWidth,
+    })
+  }
+})
+
+it('requests inventory without an upper bound and renders a snapshot label when date_to is cleared', async () => {
+  const { inventoryQueries } = useApiHandlers()
+  renderApp()
+  await screen.findByText('Товар А')
+
+  expect(screen.getByText('на 07.12.2026')).toBeTruthy()
+
+  fireEvent.change(screen.getByLabelText('Конец периода'), {
+    target: { value: '' },
+  })
+
+  await waitFor(() =>
+    expect(inventoryQueries).toEqual(['?date_to=2026-12-07', '']),
+  )
+  expect(await screen.findByText('на последнюю операцию')).toBeTruthy()
+  expect(screen.queryByText('На складе нет товаров')).toBeNull()
+  expect(screen.getByText('Товар А')).toBeTruthy()
+  expect(screen.getByText('Товар Б')).toBeTruthy()
+})
