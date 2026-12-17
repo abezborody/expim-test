@@ -9,6 +9,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from '@/components/ui/sidebar'
 
 export type AppRoute = 'overview' | 'inventory' | 'journal'
@@ -35,13 +36,19 @@ export function AppSidebar({
   route,
   ...props
 }: React.ComponentProps<typeof Sidebar> & { route: AppRoute }) {
+  const { isMobile, setOpenMobile } = useSidebar()
+
+  const handleNavigate = () => {
+    if (isMobile) setOpenMobile(false)
+  }
+
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
-              <a href="#overview" aria-label="EXPIM">
+              <a href="#overview" aria-label="EXPIM" onClick={handleNavigate}>
                 <span className="flex size-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
                   E
                 </span>

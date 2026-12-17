@@ -790,7 +790,10 @@ export function OverviewPage({
           </p>
           <Button
             disabled={summary.isFetching}
-            onClick={() => void summary.refetch()}
+            onClick={() => {
+              void summary.refetch()
+              if (breakdown.isError) void breakdown.refetch()
+            }}
           >
             Повторить
           </Button>

@@ -269,3 +269,50 @@ it('requests inventory without an upper bound and renders a snapshot label when 
   expect(screen.getByText('Товар А')).toBeTruthy()
   expect(screen.getByText('Товар Б')).toBeTruthy()
 })
+
+it('closes the mobile navigation sheet after choosing a section', async () => {
+  const user = userEvent.setup()
+  const originalWidth = window.innerWidth
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    writable: true,
+    value: 390,
+  })
+  server.use(
+    http.get('/api/products', () => HttpResponse.json(products)),
+    http.get('/api/inventory', () => HttpResponse.json(inventory)),
+    http.get('/api/analytics/summary', () =>
+      HttpResponse.json({
+        sold_quantity: 5,
+        revenue: 690000,
+        cost: 400000,
+        expense_total: 129000,
+        expenses: { commission: 69000, logistics: 27000, advertising: 33000 },
+        profit: 161000,
+        margin_percent: '23.33',
+        expense_percent: '18.70',
+        stock_quantity: 4,
+        stock_value: 280000,
+      }),
+    ),
+    http.get('/api/analytics/breakdown', () => HttpResponse.json([])),
+  )
+
+  try {
+    renderApp()
+    await screen.findByText('Товар А')
+
+    await user.click(screen.getByRole('button', { name: 'Открыть меню' }))
+    const sheet = await screen.findByRole('dialog')
+    await user.click(within(sheet).getByRole('link', { name: 'Обзор' }))
+
+    expect(await screen.findByRole('heading', { name: 'Финансовый обзор' })).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  } finally {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: originalWidth,
+    })
+  }
+})

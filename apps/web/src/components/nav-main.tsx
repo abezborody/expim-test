@@ -5,6 +5,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from '@/components/ui/sidebar'
 
 export interface NavMainItem {
@@ -15,6 +16,12 @@ export interface NavMainItem {
 }
 
 export function NavMain({ items }: { items: NavMainItem[] }) {
+  const { isMobile, setOpenMobile } = useSidebar()
+
+  const handleNavigate = () => {
+    if (isMobile) setOpenMobile(false)
+  }
+
   return (
     <SidebarGroup>
       <SidebarGroupContent>
@@ -29,6 +36,7 @@ export function NavMain({ items }: { items: NavMainItem[] }) {
                 <a
                   href={item.url}
                   aria-current={item.isActive ? 'page' : undefined}
+                  onClick={handleNavigate}
                 >
                   {item.icon && <item.icon />}
                   <span>{item.title}</span>

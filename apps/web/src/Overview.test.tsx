@@ -329,3 +329,31 @@ it('shows an error state when the API rejects a reversed period', async () => {
   expect(await screen.findByText('Не удалось загрузить обзор')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Повторить' })).toBeTruthy()
 })
+
+it('retries both summary and breakdown after a combined read failure', async () => {
+  const user = userEvent.setup()
+  let summaryCalls = 0
+  let breakdownCalls = 0
+  server.use(
+    http.get('/api/analytics/summary', () => {
+      summaryCalls += 1
+      return summaryCalls === 1 ? HttpResponse.error() : HttpResponse.json(summary)
+    }),
+    http.get('/api/analytics/breakdown', () => {
+      breakdownCalls += 1
+      return breakdownCalls === 1
+        ? HttpResponse.error()
+        : HttpResponse.json(breakdown)
+    }),
+  )
+
+  renderApp()
+
+  expect(await screen.findByText('Не удалось загрузить обзор')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Повторить' }))
+
+  expect((await screen.findAllByText('1 610 ₽')).length).toBeGreaterThan(0)
+  await waitFor(() => expect(screen.queryByText('Не удалось загрузить обзор')).toBeNull())
+  expect(summaryCalls).toBe(2)
+  expect(breakdownCalls).toBe(2)
+})
