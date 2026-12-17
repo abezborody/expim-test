@@ -29,20 +29,48 @@ class InventoryItem(BaseModel):
     batches: list[BatchLine]
 
 
-class ExpenseBreakdown(BaseModel):
+class Expenses(BaseModel):
     commission: int = Field(ge=0)
     logistics: int = Field(ge=0)
     advertising: int = Field(ge=0)
 
 
-class SummaryOut(BaseModel):
+class PurchaseOut(BaseModel):
+    id: int = Field(ge=1)
+    kind: Literal["purchase"]
+    date: date
+    product_id: int = Field(ge=1)
+    quantity: int = Field(ge=1)
+    unit_cost: int = Field(ge=0)
+
+
+class SaleOut(BaseModel):
+    id: int = Field(ge=1)
+    kind: Literal["sale"]
+    date: date
+    product_id: int = Field(ge=1)
+    marketplace: Market
+    quantity: int = Field(ge=1)
+    unit_price: int = Field(ge=0)
+    expenses: Expenses
+
+
+class Metrics(BaseModel):
     sold_quantity: int = Field(ge=0)
     revenue: int = Field(ge=0)
     cost: int = Field(ge=0)
-    expenses: ExpenseBreakdown
+    expenses: Expenses
     expense_total: int = Field(ge=0)
     profit: int
-    margin_percent: str | None
+    margin_percent: str | None = Field(pattern=r"^-?[0-9]+\.[0-9]{2}$")
+
+
+class SaleDetailOut(SaleOut):
+    metrics: Metrics
+    allocations: list[BatchLine]
+
+
+class SummaryOut(Metrics):
     stock_quantity: int = Field(ge=0)
     stock_value: int = Field(ge=0)
     expense_percent: str | None

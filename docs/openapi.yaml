@@ -3,7 +3,8 @@ info:
   title: EXPIM
   version: 0.1.0
   description: |
-    Целевой контракт прототипа. Реализованы GET /health, GET /products, GET /inventory и GET /analytics/summary.
+    Целевой контракт прототипа. Реализованы GET /health, GET /products, GET /inventory,
+    GET /analytics/summary, GET /operations и GET /sales/{id}.
     Остальные операции запланированы и помечены x-implemented: false.
     Все денежные поля — целые копейки, проценты — десятичные строки с двумя знаками.
     Даты включительны. Без границ берётся вся история. Остатки считаются на конец периода.
@@ -138,7 +139,7 @@ paths:
   /operations:
     get:
       operationId: listOperations
-      x-implemented: false
+      x-implemented: true
       summary: Получить журнал в хронологическом порядке
       parameters:
         - {$ref: '#/components/parameters/From'}
@@ -158,7 +159,7 @@ paths:
   /sales/{id}:
     get:
       operationId: getSale
-      x-implemented: false
+      x-implemented: true
       summary: Объяснить расчёт прибыли по продаже
       parameters:
         - name: id

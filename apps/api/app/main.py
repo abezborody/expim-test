@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -14,9 +14,18 @@ from app.database import (
     create_session_factory,
     initialize_database,
 )
-from app.schemas import InventoryItem, ProductOut, SummaryOut
+from app.schemas import (
+    InventoryItem,
+    ProductOut,
+    PurchaseOut,
+    SaleDetailOut,
+    SaleOut,
+    SummaryOut,
+)
 from app.services.catalog import list_products as list_products_service
 from app.services.inventory import get_inventory as get_inventory_service
+from app.services.operations import get_sale as get_sale_service
+from app.services.operations import list_operations as list_operations_service
 from app.services.summary import get_summary as get_summary_service
 
 router = APIRouter(prefix="/api")
@@ -49,12 +58,7 @@ def get_inventory(session: SessionDep, date_to: date | None = None) -> list[dict
     return get_inventory_service(session, date_to)
 
 
-@router.get("/analytics/summary", response_model=SummaryOut, tags=["analytics"])
-def get_summary(
-    session: SessionDep,
-    date_from: date | None = None,
-    date_to: date | None = None,
-) -> dict:
+def validate_period(date_from: date | None, date_to: date | None) -> None:
     if date_from is not None and date_to is not None and date_from > date_to:
         raise HTTPException(
             status_code=422,
@@ -66,7 +70,36 @@ def get_summary(
                 }
             ],
         )
+
+
+@router.get("/analytics/summary", response_model=SummaryOut, tags=["analytics"])
+def get_summary(
+    session: SessionDep,
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> dict:
+    validate_period(date_from, date_to)
     return get_summary_service(session, date_from, date_to)
+
+
+@router.get(
+    "/operations", response_model=list[PurchaseOut | SaleOut], tags=["operations"]
+)
+def list_operations(
+    session: SessionDep,
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> list[dict]:
+    validate_period(date_from, date_to)
+    return list_operations_service(session, date_from, date_to)
+
+
+@router.get("/sales/{id}", response_model=SaleDetailOut, tags=["sales"])
+def get_sale(session: SessionDep, id: Annotated[int, Path(ge=1)]) -> dict:
+    try:
+        return get_sale_service(session, id)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
 
 
 def create_app() -> FastAPI:

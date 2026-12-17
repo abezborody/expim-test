@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from datetime import date
 
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.fifo import (
     Allocation,
@@ -20,6 +20,7 @@ from app.models import (
     Sale,
     SaleAllocation,
 )
+from app.services.summary import percent
 
 EXPENSE_CATEGORIES = ("commission", "logistics", "advertising")
 
@@ -206,3 +207,145 @@ def add_sale(
     session.flush()
     recalculate_product(session, product_id)
     return sale
+
+
+def _expenses_by_sale(
+    session: Session, sale_ids: list[int]
+) -> dict[int, dict[str, int]]:
+    result = {
+        sale_id: {category: 0 for category in EXPENSE_CATEGORIES}
+        for sale_id in sale_ids
+    }
+    if not sale_ids:
+        return result
+    expenses = session.scalars(
+        select(Expense).where(Expense.sale_id.in_(sale_ids))
+    ).all()
+    for expense in expenses:
+        result[expense.sale_id][expense.category] = expense.amount
+    return result
+
+
+def list_operations(
+    session: Session, date_from: date | None, date_to: date | None
+) -> list[dict]:
+    purchases_statement = select(PurchaseBatch)
+    if date_from is not None:
+        purchases_statement = purchases_statement.where(
+            PurchaseBatch.date >= date_from
+        )
+    if date_to is not None:
+        purchases_statement = purchases_statement.where(PurchaseBatch.date <= date_to)
+    purchases = session.scalars(
+        purchases_statement.order_by(PurchaseBatch.date, PurchaseBatch.id)
+    ).all()
+
+    sales_statement = select(Sale).options(
+        selectinload(Sale.marketplace_product).selectinload(
+            MarketplaceProduct.marketplace
+        )
+    )
+    if date_from is not None:
+        sales_statement = sales_statement.where(Sale.date >= date_from)
+    if date_to is not None:
+        sales_statement = sales_statement.where(Sale.date <= date_to)
+    sales = session.scalars(sales_statement.order_by(Sale.date, Sale.id)).all()
+    expenses = _expenses_by_sale(session, [sale.id for sale in sales])
+
+    operations: list[dict] = []
+    for batch in purchases:
+        operations.append(
+            {
+                "id": batch.id,
+                "kind": "purchase",
+                "date": batch.date,
+                "product_id": batch.product_id,
+                "quantity": batch.quantity,
+                "unit_cost": batch.unit_cost,
+            }
+        )
+    for sale in sales:
+        card = sale.marketplace_product
+        operations.append(
+            {
+                "id": sale.id,
+                "kind": "sale",
+                "date": sale.date,
+                "product_id": card.product_id,
+                "marketplace": card.marketplace.code,
+                "quantity": sale.quantity,
+                "unit_price": sale.unit_price,
+                "expenses": expenses[sale.id],
+            }
+        )
+
+    operations.sort(
+        key=lambda operation: (
+            operation["date"],
+            0 if operation["kind"] == "purchase" else 1,
+            operation["id"],
+        )
+    )
+    return operations
+
+
+def get_sale(session: Session, sale_id: int) -> dict:
+    sale = session.scalar(
+        select(Sale)
+        .options(
+            selectinload(Sale.marketplace_product).selectinload(
+                MarketplaceProduct.marketplace
+            ),
+            selectinload(Sale.expenses),
+            selectinload(Sale.allocations).selectinload(
+                SaleAllocation.purchase_batch
+            ),
+        )
+        .where(Sale.id == sale_id)
+    )
+    if sale is None:
+        raise LookupError(f"Sale {sale_id} not found")
+
+    expenses = {category: 0 for category in EXPENSE_CATEGORIES}
+    for expense in sale.expenses:
+        expenses[expense.category] = expense.amount
+
+    allocation_lines = [
+        {
+            "batch_id": allocation.purchase_batch_id,
+            "date": allocation.purchase_batch.date,
+            "quantity": allocation.quantity,
+            "unit_cost": allocation.unit_cost,
+            "value": allocation.quantity * allocation.unit_cost,
+        }
+        for allocation in sorted(
+            sale.allocations,
+            key=lambda line: (line.purchase_batch.date, line.purchase_batch_id),
+        )
+    ]
+    cost = sum(line["value"] for line in allocation_lines)
+    revenue = sale.quantity * sale.unit_price
+    expense_total = sum(expenses.values())
+    profit = revenue - cost - expense_total
+    margin_percent = percent(profit, revenue)
+    card = sale.marketplace_product
+    return {
+        "id": sale.id,
+        "kind": "sale",
+        "date": sale.date,
+        "product_id": card.product_id,
+        "marketplace": card.marketplace.code,
+        "quantity": sale.quantity,
+        "unit_price": sale.unit_price,
+        "expenses": expenses,
+        "metrics": {
+            "sold_quantity": sale.quantity,
+            "revenue": revenue,
+            "cost": cost,
+            "expenses": expenses,
+            "expense_total": expense_total,
+            "profit": profit,
+            "margin_percent": margin_percent,
+        },
+        "allocations": allocation_lines,
+    }

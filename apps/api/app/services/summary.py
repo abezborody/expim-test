@@ -10,7 +10,7 @@ FINANCIAL_REPORT_SQL_PATH = (
 )
 
 
-def _percent(numerator: int, denominator: int) -> str | None:
+def percent(numerator: int, denominator: int) -> str | None:
     if denominator == 0:
         return None
     value = (
@@ -51,8 +51,8 @@ def get_summary(
         },
         "expense_total": expense_total,
         "profit": profit,
-        "margin_percent": _percent(profit, revenue),
+        "margin_percent": percent(profit, revenue),
         "stock_quantity": row["stock_quantity"],
         "stock_value": row["stock_value"],
-        "expense_percent": _percent(expense_total, revenue),
+        "expense_percent": percent(expense_total, revenue),
     }
