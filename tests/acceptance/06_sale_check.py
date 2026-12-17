@@ -16,6 +16,8 @@ from tempfile import TemporaryDirectory
 from threading import Barrier
 from typing import Any
 
+from reconciliation import assert_reconciliation
+
 ROOT = Path(__file__).resolve().parents[2]
 API_DIR = ROOT / "apps" / "api"
 FIXTURE_PATH = ROOT / "docs" / "fixtures" / "demo.json"
@@ -196,6 +198,7 @@ def run_scenario(name: str, check) -> None:
         try:
             wait_for_health(process, port)
             check(port, database_path)
+            assert_reconciliation(port, get_body)
             print(f"[{name}] passed")
         finally:
             if process.poll() is None:

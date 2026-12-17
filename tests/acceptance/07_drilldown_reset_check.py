@@ -14,6 +14,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from reconciliation import assert_reconciliation
+
 ROOT = Path(__file__).resolve().parents[2]
 API_DIR = ROOT / "apps" / "api"
 FIXTURE_PATH = ROOT / "docs" / "fixtures" / "demo.json"
@@ -453,6 +455,7 @@ def assert_baseline(port: int) -> None:
 
 def check_links(port: int) -> None:
     assert_baseline(port)
+    assert_reconciliation(port, fetch_json)
 
 
 def check_backdated_purchase_and_reset(port: int) -> None:
@@ -521,7 +524,9 @@ def check_backdated_purchase_and_reset(port: int) -> None:
         "stock_value": 500000,
     }
 
+    assert_reconciliation(port, fetch_json)
     reset_demo(port)
+    assert_reconciliation(port, fetch_json)
     assert snapshot(port) == baseline_snapshot
 
     status, created_sale = request_json(
@@ -554,7 +559,9 @@ def check_backdated_purchase_and_reset(port: int) -> None:
         },
     )
 
+    assert_reconciliation(port, fetch_json)
     reset_demo(port)
+    assert_reconciliation(port, fetch_json)
     assert snapshot(port) == baseline_snapshot
 
 

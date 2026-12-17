@@ -11,6 +11,8 @@ import urllib.request
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from reconciliation import assert_reconciliation
+
 ROOT = Path(__file__).resolve().parents[2]
 API_DIR = ROOT / "apps" / "api"
 
@@ -325,87 +327,6 @@ def strip_batch_ids(items: list[dict]) -> list[dict]:
     return result
 
 
-def assert_reconciliation(port: int) -> None:
-    operations = fetch_journal(port)
-    purchases = {
-        operation["id"]: operation
-        for operation in operations
-        if operation["kind"] == "purchase"
-    }
-    sales = [operation for operation in operations if operation["kind"] == "sale"]
-    allocated_by_batch: dict[int, int] = {}
-    details = []
-    for sale in sales:
-        detail = get_ok(port, f"/api/sales/{sale['id']}")
-        assert isinstance(detail, dict)
-        assert detail["id"] == sale["id"]
-        assert (
-            sum(line["quantity"] for line in detail["allocations"])
-            == detail["quantity"]
-        )
-        for line in detail["allocations"]:
-            batch = purchases[line["batch_id"]]
-            assert batch["product_id"] == detail["product_id"]
-            assert line["date"] == batch["date"]
-            assert line["unit_cost"] == batch["unit_cost"]
-            assert line["value"] == line["quantity"] * line["unit_cost"]
-            assert batch["date"] <= detail["date"]
-            allocated_by_batch[batch["id"]] = (
-                allocated_by_batch.get(batch["id"], 0) + line["quantity"]
-            )
-        details.append(detail)
-
-    for batch_id, batch in purchases.items():
-        assert allocated_by_batch.get(batch_id, 0) <= batch["quantity"], batch_id
-
-    inventory = get_ok(port, "/api/inventory")
-    assert isinstance(inventory, list)
-    item_by_product = {item["product_id"]: item for item in inventory}
-    remaining_by_batch: dict[int, int] = {}
-    for item in inventory:
-        assert item["quantity"] > 0
-        assert sum(batch["quantity"] for batch in item["batches"]) == item["quantity"]
-        assert sum(batch["value"] for batch in item["batches"]) == item["value"]
-        for batch in item["batches"]:
-            assert batch["quantity"] > 0
-            assert batch["value"] == batch["quantity"] * batch["unit_cost"]
-            remaining_by_batch[batch["batch_id"]] = (
-                remaining_by_batch.get(batch["batch_id"], 0) + batch["quantity"]
-            )
-
-    for batch_id, batch in purchases.items():
-        assert (
-            allocated_by_batch.get(batch_id, 0)
-            + remaining_by_batch.get(batch_id, 0)
-            == batch["quantity"]
-        ), batch_id
-
-    product_ids = {purchase["product_id"] for purchase in purchases.values()} | {
-        detail["product_id"] for detail in details
-    }
-    for product_id in product_ids:
-        product_purchases = [
-            purchase
-            for purchase in purchases.values()
-            if purchase["product_id"] == product_id
-        ]
-        product_details = [
-            detail for detail in details if detail["product_id"] == product_id
-        ]
-        remaining = item_by_product.get(product_id)
-        remaining_quantity = remaining["quantity"] if remaining else 0
-        remaining_value = remaining["value"] if remaining else 0
-        assert sum(
-            purchase["quantity"] for purchase in product_purchases
-        ) == sum(detail["quantity"] for detail in product_details) + remaining_quantity
-        assert sum(
-            purchase["quantity"] * purchase["unit_cost"]
-            for purchase in product_purchases
-        ) == sum(
-            detail["metrics"]["cost"] for detail in product_details
-        ) + remaining_value
-
-
 def assert_breakdown(port: int, group_by: str, expected: dict) -> None:
     groups = get_ok(
         port,
@@ -527,7 +448,7 @@ def check_recalculation(server: ApiProcess) -> None:
     inventory = get_ok(port, "/api/inventory?date_to=2026-12-07")
     assert isinstance(inventory, list)
     assert strip_batch_ids(inventory) == EXPECTED_INVENTORY_DEC_07
-    assert_reconciliation(port)
+    assert_reconciliation(port, get_ok)
 
     server.restart()
     port = server.port
@@ -612,7 +533,7 @@ def check_kopecks(server: ApiProcess) -> None:
         )
         == BASELINE_SUMMARY
     )
-    assert_reconciliation(port)
+    assert_reconciliation(port, get_ok)
 
 
 def assert_422(body: object, field: str) -> None:
@@ -704,7 +625,7 @@ def check_validation(server: ApiProcess) -> None:
         )
         == BASELINE_SUMMARY
     )
-    assert_reconciliation(port)
+    assert_reconciliation(port, get_ok)
 
 
 def main() -> None:
