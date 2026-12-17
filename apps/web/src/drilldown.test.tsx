@@ -180,13 +180,20 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
-it('opens sales-only journal with the selected financial indicator and keeps the period', async () => {
+it('keeps revenue, expenses and profit static while the journal stays standalone and shares the period', async () => {
   const { operationQueries } = useApi()
   const user = userEvent.setup()
   renderApp()
 
   const summaryRegion = await screen.findByRole('region', { name: 'Показатели за период' })
   await within(summaryRegion).findByText('1 610 ₽')
+  for (const name of ['Выручка', 'Расходы', 'Прибыль']) {
+    const card = within(summaryRegion).getByRole('group', { name })
+    expect(card.querySelector('button')).toBeNull()
+    card.click()
+  }
+  expect(screen.getByRole('heading', { name: 'Финансовый обзор' })).toBeTruthy()
+  expect(window.location.hash).toBe('')
 
   fireEvent.change(screen.getByLabelText('Начало периода'), {
     target: { value: '2026-12-03' },
@@ -194,10 +201,9 @@ it('opens sales-only journal with the selected financial indicator and keeps the
   const updatedSummary = await screen.findByRole('region', { name: 'Показатели за период' })
   await within(updatedSummary).findByText('1 610 ₽')
 
-  await user.click(within(updatedSummary).getByRole('button', { name: /Прибыль/ }))
+  await user.click(screen.getByRole('link', { name: 'Операции' }))
 
-  expect(await screen.findByRole('heading', { name: 'Журнал продаж' })).toBeTruthy()
-  expect(screen.getAllByText(/Прибыль/).length).toBeGreaterThan(0)
+  expect(await screen.findByRole('heading', { name: 'Журнал' })).toBeTruthy()
   expect(screen.getByLabelText('Начало периода')).toHaveProperty('value', '2026-12-03')
   expect(screen.getByLabelText('Конец периода')).toHaveProperty('value', '2026-12-07')
 
@@ -205,8 +211,8 @@ it('opens sales-only journal with the selected financial indicator and keeps the
     expect(operationQueries.at(-1)).toBe('?date_from=2026-12-03&date_to=2026-12-07'),
   )
   const table = await screen.findByRole('table')
-  expect(within(table).getAllByRole('row')).toHaveLength(4)
-  expect(within(table).queryByText('Поступление')).toBeNull()
+  expect(within(table).getAllByRole('row')).toHaveLength(7)
+  expect(within(table).getAllByText('Поступление').length).toBeGreaterThan(0)
   expect(within(table).getByText('05.12.2026')).toBeTruthy()
   expect(within(table).getByText('06.12.2026')).toBeTruthy()
   expect(within(table).getByText('07.12.2026')).toBeTruthy()
@@ -332,26 +338,20 @@ it('opens inventory from the stock indicator with expandable batches and preserv
   expect(screen.getByLabelText('Конец периода')).toHaveProperty('value', '2026-12-06')
 })
 
-it('shows the chosen label for revenue and expenses and returns to the full journal from its nav link', async () => {
+it('keeps the standalone journal reachable from navigation after visiting the overview', async () => {
   useApi()
   const user = userEvent.setup()
   renderApp()
 
-  let summaryRegion = await screen.findByRole('region', { name: 'Показатели за период' })
-  await user.click(within(summaryRegion).getByRole('button', { name: /Выручка/ }))
-  expect(await screen.findByRole('heading', { name: /Выручка/ })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: 'Журнал продаж' })).toBeTruthy()
-
-  await user.click(screen.getByRole('link', { name: 'Обзор' }))
-  summaryRegion = await screen.findByRole('region', { name: 'Показатели за период' })
-  await user.click(within(summaryRegion).getByRole('button', { name: /Расходы/ }))
-  expect(await screen.findByRole('heading', { name: /Расходы/ })).toBeTruthy()
-  let table = await screen.findByRole('table')
-  expect(within(table).queryByText('Поступление')).toBeNull()
+  const summaryRegion = await screen.findByRole('region', { name: 'Показатели за период' })
+  expect(within(summaryRegion).getByRole('group', { name: 'Выручка' })).toBeTruthy()
+  expect(within(summaryRegion).queryByRole('button', { name: /Выручка/ })).toBeNull()
+  expect(within(summaryRegion).queryByRole('button', { name: /Расходы/ })).toBeNull()
+  expect(within(summaryRegion).queryByRole('button', { name: /Прибыль/ })).toBeNull()
 
   await user.click(screen.getByRole('link', { name: 'Операции' }))
   expect(await screen.findByRole('heading', { name: 'Журнал' })).toBeTruthy()
-  table = await screen.findByRole('table')
+  const table = await screen.findByRole('table')
   expect(within(table).getAllByText('Поступление').length).toBeGreaterThan(0)
   expect(within(table).getAllByRole('row')).toHaveLength(7)
 })

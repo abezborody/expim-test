@@ -130,7 +130,6 @@ export function App() {
             ) : (
               <OverviewPage
                 period={period}
-                onOpenMetric={(metric) => navigate(`#journal?metric=${metric}`)}
                 onOpenInventory={() => navigate('#inventory')}
               />
             )}

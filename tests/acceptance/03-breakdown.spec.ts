@@ -173,16 +173,22 @@ test('shows SPEC product and marketplace rows, chart labels, summary total and k
     '?date_from=2026-12-01&date_to=2026-12-07&group_by=product',
   )
 
-  const chart = page.getByRole('region', { name: 'Диаграмма прибыли' })
-  for (const text of ['Товар А', 'Товар Б', '850 ₽', '760 ₽']) {
+  const chart = page.getByRole('region', { name: 'Рейтинг за период' })
+  for (const text of ['Товар А', 'Товар Б', '850 ₽', '440 ₽']) {
     await expect(chart.getByText(text, { exact: true }).first()).toBeVisible()
+  }
+  await expect(chart.getByRole('radio', { name: 'Расходы' })).toHaveAttribute('aria-checked', 'true')
+  await expect(chart.getByText(/Лидер по расходам:/)).toContainText('Товар А')
+  const expenseBreakdown = page.getByRole('region', { name: 'Расходы по категориям' })
+  for (const text of ['450 ₽', '150 ₽', '250 ₽', '690 ₽', '270 ₽', '330 ₽', '1 290 ₽', 'Себестоимость FIFO', '4 000 ₽']) {
+    await expect(expenseBreakdown.getByText(text, { exact: true }).first()).toBeVisible()
   }
   const summary = page.getByRole('region', { name: 'Показатели за период' })
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
   await expect(summary.getByRole('group', { name: 'Маржинальность' }).getByText('23,33%', { exact: true })).toBeVisible()
 
-  const productToggle = page.getByRole('radio', { name: 'По товарам' })
-  const marketplaceToggle = page.getByRole('radio', { name: 'По площадкам' })
+  const productToggle = page.getByRole('radio', { name: 'Товары' })
+  const marketplaceToggle = page.getByRole('radio', { name: 'Маркетплейсы' })
   await focusByKeyboard(page, productToggle)
   await expect(productToggle).toBeFocused()
   await page.keyboard.press('ArrowRight')
@@ -222,13 +228,17 @@ test('shows SPEC product and marketplace rows, chart labels, summary total and k
     '1 610 ₽',
     '23,33%',
   ])
-  await expect(chart).toContainText('По площадкам')
-  await expect(chart).toContainText('Ozon')
+  await expect(chart).toContainText('Маркетплейсы')
+  await expect(chart.getByText('Ozon', { exact: true })).toBeVisible()
   await expect(chart.getByText(/^(WB|Wildberries)$/)).toBeVisible()
-  await expect(chart.locator('.recharts-pie-sector path').nth(0)).toHaveAttribute('fill', '#005BFF')
-  await expect(chart.locator('.recharts-pie-sector path').nth(1)).toHaveAttribute('fill', '#BC3D96')
-  await expect(chart.getByText('1 410 ₽', { exact: true }).first()).toBeVisible()
-  await expect(chart.getByText('200 ₽', { exact: true }).first()).toBeVisible()
+  await expect(chart.getByRole('listitem').nth(0)).toContainText('990 ₽')
+  await expect(chart.getByRole('listitem').nth(1)).toContainText('300 ₽')
+  await expect(chart.getByText(/Лидер по расходам:/)).toContainText('Ozon')
+  await expect(expenseBreakdown.getByRole('listitem').nth(0)).toContainText('540 ₽')
+  await expect(expenseBreakdown.getByRole('listitem').nth(0)).toContainText('220 ₽')
+  await expect(expenseBreakdown.getByRole('listitem').nth(0)).toContainText('230 ₽')
+  await expect(expenseBreakdown.getByRole('listitem').nth(1)).toContainText('300 ₽')
+  await expect(page.locator('.recharts-pie-sector')).toHaveCount(0)
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
   await expect(summary.getByRole('group', { name: 'Маржинальность' }).getByText('23,33%', { exact: true })).toBeVisible()
   await expectNoBodyOverflow(page)
@@ -335,7 +345,7 @@ test('shows empty groups for 03.12 while keeping closing stock visible', async (
     page.getByText('За этот период продаж нет', { exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByRole('region', { name: 'Диаграмма прибыли' }).getByText(
+    page.getByRole('region', { name: 'Рейтинг за период' }).getByText(
       'Нет данных за период',
       { exact: true },
     ),
@@ -353,10 +363,10 @@ test('shows empty groups for 03.12 while keeping closing stock visible', async (
     '—',
   ])
   await expect(
-    page.getByRole('radio', { name: 'По товарам' }),
+    page.getByRole('radio', { name: 'Товары' }),
   ).toHaveAttribute('aria-checked', 'true')
 
-  await page.getByRole('radio', { name: 'По площадкам' }).click()
+  await page.getByRole('radio', { name: 'Маркетплейсы' }).click()
   await expect
     .poll(() => breakdownQueries.at(-1))
     .toBe('?date_from=2026-12-03&date_to=2026-12-03&group_by=marketplace')
@@ -398,8 +408,8 @@ test('rapid grouping changes keep the latest selection when an earlier response 
     await route.continue()
   })
 
-  const productToggle = page.getByRole('radio', { name: 'По товарам' })
-  const marketplaceToggle = page.getByRole('radio', { name: 'По площадкам' })
+  const productToggle = page.getByRole('radio', { name: 'Товары' })
+  const marketplaceToggle = page.getByRole('radio', { name: 'Маркетплейсы' })
   const marketplaceRequest = page.waitForRequest((request) => {
     const url = new URL(request.url())
     return (
@@ -424,8 +434,8 @@ test('rapid grouping changes keep the latest selection when an earlier response 
     'Товар Б',
   ])
   await expect(
-    page.getByRole('region', { name: 'Диаграмма прибыли' }),
-  ).toContainText('По товарам')
+    page.getByRole('region', { name: 'Рейтинг за период' }),
+  ).toContainText('Товары')
   await page.unroute('**/api/analytics/breakdown*')
 })
 
@@ -453,9 +463,14 @@ test('renders negative values and keeps undefined margin last among numeric perc
   const summary = page.getByRole('region', { name: 'Показатели за период' })
   await expect(summary.getByText('−110 ₽', { exact: true })).toBeVisible()
   await expect(summary.getByRole('group', { name: 'Маржинальность' }).getByText('−36,67%', { exact: true })).toBeVisible()
-  const chart = page.getByRole('region', { name: 'Диаграмма прибыли' })
+  const chart = page.getByRole('region', { name: 'Рейтинг за период' })
+  await chart.getByRole('radio', { name: 'Прибыль' }).click()
   await expect(chart.getByText('−100 ₽', { exact: true }).first()).toBeVisible()
   await expect(chart.getByText('−110 ₽', { exact: true }).first()).toBeVisible()
+  await expect(chart.locator('[data-bar-sign="negative"]').first()).toBeVisible()
+  await chart.getByRole('radio', { name: 'Маржа' }).click()
+  await expect(chart.getByRole('listitem').nth(2)).toContainText('—')
+  await expect(chart.getByText(/Лидер по расходам:/)).toContainText('Товар В')
   expect(await footerCells(page)).toEqual([
     'Итого',
     '300 ₽',
@@ -515,7 +530,7 @@ test('retries a failed breakdown read from the keyboard while summary stays visi
   await expect(bodyRows(page)).toHaveCount(2)
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
   await expect(
-    page.getByRole('region', { name: 'Диаграмма прибыли' }).getByText('Товар А', {
+    page.getByRole('region', { name: 'Рейтинг за период' }).getByText('Товар А', {
       exact: true,
     }).first(),
   ).toBeVisible()

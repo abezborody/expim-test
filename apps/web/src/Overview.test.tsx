@@ -73,7 +73,7 @@ beforeEach(() => {
   )
 })
 
-it('opens the overview for the default period and renders server metrics and expense categories', async () => {
+it('opens the overview for the default period and renders static server metrics, ranking and expense categories', async () => {
   const summaryQueries: string[] = []
   server.use(
     http.get('/api/analytics/summary', ({ request }) => {
@@ -92,12 +92,40 @@ it('opens the overview for the default period and renders server metrics and exp
   expect(within(summaryPanel).getByText('1 290 ₽')).toBeTruthy()
   expect(within(summaryPanel).getByText('В товарах')).toBeTruthy()
   expect(within(summaryPanel).getByText('2 800 ₽')).toBeTruthy()
-  expect(screen.getAllByText('Комиссия').length).toBeGreaterThan(0)
-  expect(screen.getAllByText('690 ₽').length).toBeGreaterThan(0)
-  expect(screen.getAllByText('Логистика').length).toBeGreaterThan(0)
-  expect(screen.getAllByText('270 ₽').length).toBeGreaterThan(0)
-  expect(screen.getAllByText('Реклама').length).toBeGreaterThan(0)
-  expect(screen.getAllByText('330 ₽').length).toBeGreaterThan(0)
+  for (const title of ['Выручка', 'Расходы', 'Прибыль']) {
+    const card = within(summaryPanel).getByRole('group', { name: title })
+    expect(card.querySelector('button')).toBeNull()
+    expect(card.getAttribute('tabindex')).toBeNull()
+    expect(card.className).not.toContain('transition')
+    expect(card.className).not.toContain('hover:')
+  }
+  expect(within(summaryPanel).getByRole('button', { name: /В товарах/ })).toBeTruthy()
+
+  const ranking = screen.getByRole('region', { name: 'Рейтинг за период' })
+  expect(within(ranking).getByRole('radio', { name: 'Расходы' }).getAttribute('aria-checked')).toBe('true')
+  expect(within(ranking).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+    expect.stringContaining('Товар А'),
+    expect.stringContaining('Товар Б'),
+  ])
+  expect(within(ranking).getAllByRole('listitem')[0].textContent).toContain('850 ₽')
+  expect(within(ranking).getAllByRole('listitem')[1].textContent).toContain('440 ₽')
+  expect(within(ranking).getByText(/Лидер по расходам:/).textContent).toContain('Товар А')
+  expect(within(ranking).getByText('850 ₽')).toBeTruthy()
+  expect(within(ranking).getByText('1 290 ₽')).toBeTruthy()
+
+  const expenseCard = screen.getByRole('region', { name: 'Расходы по категориям' })
+  expect(within(expenseCard).getAllByText('Комиссия').length).toBeGreaterThan(0)
+  expect(within(expenseCard).getAllByText('690 ₽').length).toBeGreaterThan(0)
+  expect(within(expenseCard).getAllByText('Логистика').length).toBeGreaterThan(0)
+  expect(within(expenseCard).getAllByText('270 ₽').length).toBeGreaterThan(0)
+  expect(within(expenseCard).getAllByText('Реклама').length).toBeGreaterThan(0)
+  expect(within(expenseCard).getAllByText('330 ₽').length).toBeGreaterThan(0)
+  expect(within(expenseCard).getByText('450 ₽')).toBeTruthy()
+  expect(within(expenseCard).getByText('150 ₽')).toBeTruthy()
+  expect(within(expenseCard).getByText('250 ₽')).toBeTruthy()
+  expect(within(expenseCard).getByText('1 290 ₽')).toBeTruthy()
+  expect(within(expenseCard).getByText('4 000 ₽')).toBeTruthy()
+  expect(within(expenseCard).getByText('Себестоимость FIFO')).toBeTruthy()
   expect(summaryQueries).toEqual(['?date_from=2026-12-01&date_to=2026-12-07'])
 })
 
@@ -225,6 +253,11 @@ it('shows zero sales with dashed percentages and keeps available stock', async (
   expect(screen.getAllByText('Комиссия').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Логистика').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Реклама').length).toBeGreaterThan(0)
+  const ranking = screen.getByRole('region', { name: 'Рейтинг за период' })
+  expect(within(ranking).getByText('Нет данных за период')).toBeTruthy()
+  expect(within(ranking).getByText(/Лидер по расходам:/).textContent).toContain('—')
+  expect(ranking.textContent).not.toContain('NaN')
+  expect(ranking.textContent).not.toContain('Infinity')
 })
 
 it('shows negative profit and keeps undefined percentages dashed when revenue is zero', async () => {

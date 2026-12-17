@@ -307,14 +307,14 @@ test('backdated purchase refreshes cached sale, overview, inventory and journal 
     await expect(baselineProductA).toContainText('2 800 ₽')
     await expect(baselineProductA).toContainText('18,89%')
 
-    await page.getByRole('radio', { name: 'По площадкам' }).click()
+    await page.getByRole('radio', { name: 'Маркетплейсы' }).click()
     overviewTable = page.getByRole('table')
     const baselineOzon = overviewTable
       .getByRole('row')
       .filter({ hasText: 'Ozon' })
     await expect(baselineOzon).toContainText('1 410 ₽')
     await expect(baselineOzon).toContainText('26,11%')
-    await page.getByRole('radio', { name: 'По товарам' }).click()
+    await page.getByRole('radio', { name: 'Товары' }).click()
     await expect(
       page
         .getByRole('table')
@@ -436,7 +436,7 @@ test('backdated purchase refreshes cached sale, overview, inventory and journal 
     await expect(totalRow).toContainText('2 110 ₽')
     await expect(totalRow).toContainText('30,58%')
 
-    await page.getByRole('radio', { name: 'По площадкам' }).click()
+    await page.getByRole('radio', { name: 'Маркетплейсы' }).click()
     overviewTable = page.getByRole('table')
     const updatedOzon = overviewTable
       .getByRole('row')

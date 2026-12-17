@@ -122,31 +122,30 @@ test('retries failed overview reads and shows data changed while offline', async
   }
 })
 
-test('keyboard path from the profit indicator reaches FIFO batches and restores focus', async ({
+test('keyboard path from the overview group reaches FIFO batches and restores focus', async ({
   page,
 }) => {
   await page.goto('/')
   const summary = page.getByRole('region', { name: 'Показатели за период' })
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
+  await expect(summary.getByRole('button')).toHaveCount(1)
+  for (const title of ['Выручка', 'Расходы', 'Прибыль']) {
+    await expect(summary.getByRole('group', { name: title })).toBeVisible()
+  }
 
-  const profitButton = summary.getByRole('button', { name: /Прибыль/ })
-  await focusByKeyboard(page, profitButton)
-  await expect(profitButton).toBeFocused()
+  const groupToggle = page.getByRole('button', {
+    name: 'Продажи группы Товар А',
+    exact: true,
+  })
+  await focusByKeyboard(page, groupToggle)
+  await expect(groupToggle).toBeFocused()
   await page.keyboard.press('Enter')
+  await expect(groupToggle).toHaveAttribute('aria-expanded', 'true')
 
-  await expect(
-    page.getByRole('heading', { name: 'Журнал продаж', exact: true }),
-  ).toBeVisible()
-  await expect(
-    page.getByRole('heading', { name: 'Продажи · Прибыль', exact: true }),
-  ).toBeVisible()
-  const saleRow = page
-    .getByRole('table')
-    .locator('tbody tr')
-    .filter({ hasText: '05.12.2026' })
-    .filter({ hasText: 'Ozon' })
-  await expect(saleRow).toHaveCount(1)
-  const trigger = saleRow.getByRole('button', {
+  const contentId = await groupToggle.getAttribute('aria-controls')
+  expect(contentId).toBeTruthy()
+  const expanded = page.locator(`#${contentId}`)
+  const trigger = expanded.getByRole('button', {
     name: 'Открыть продажу Товар А от 05.12.2026',
     exact: true,
   })
@@ -188,9 +187,7 @@ test('keyboard path from the profit indicator reaches FIFO batches and restores 
   await expect(trigger).toBeFocused()
   await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-01')
   await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
-  await expect(
-    page.getByRole('table').locator('tbody tr'),
-  ).toHaveCount(3)
+  await expect(groupToggle).toHaveAttribute('aria-expanded', 'true')
 })
 
 test(

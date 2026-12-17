@@ -1,7 +1,6 @@
 import { Fragment, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react'
-import { Pie, PieChart } from 'recharts'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -11,11 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart'
 import { SalePanel } from '@/components/sale-panel'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -45,7 +39,7 @@ import {
   formatPercent,
   formatQuantity,
 } from '@/lib/format'
-import type { JournalMetric } from '@/lib/journal-view'
+import { cn } from '@/lib/utils'
 import type { Period } from '@/lib/period'
 
 const queryOptions = {
@@ -61,19 +55,6 @@ const expenseLabels = {
   advertising: 'Реклама',
 } as const
 
-const chartColors = [
-  'var(--primary)',
-  'var(--success)',
-  'var(--color-sky-600)',
-  'var(--color-amber-600)',
-  'var(--color-violet-500)',
-]
-
-const marketplaceColors = {
-  ozon: '#005BFF',
-  wb: '#BC3D96',
-}
-
 type SortKey = 'profit' | 'expense_total' | 'margin_percent'
 type SortDirection = 'asc' | 'desc'
 
@@ -83,6 +64,80 @@ interface SortState {
 }
 
 const DEFAULT_SORT: SortState = { key: 'profit', direction: 'desc' }
+
+type RankingMetric = 'expense_total' | 'revenue' | 'profit' | 'margin_percent'
+
+const rankingMetrics: { value: RankingMetric; label: string }[] = [
+  { value: 'expense_total', label: 'Расходы' },
+  { value: 'revenue', label: 'Выручка' },
+  { value: 'profit', label: 'Прибыль' },
+  { value: 'margin_percent', label: 'Маржа' },
+]
+
+const rankingMetricLabels: Record<RankingMetric, string> = {
+  expense_total: 'Расходы',
+  revenue: 'Выручка',
+  profit: 'Прибыль',
+  margin_percent: 'Маржа',
+}
+
+function groupMetricValue(
+  group: BreakdownGroup,
+  metric: RankingMetric,
+): number | null {
+  if (metric === 'margin_percent') {
+    return group.metrics.margin_percent === null
+      ? null
+      : Number(group.metrics.margin_percent)
+  }
+  return group.metrics[metric]
+}
+
+function sortRankedGroups(
+  groups: BreakdownGroup[],
+  metric: RankingMetric,
+): BreakdownGroup[] {
+  return groups
+    .map((group, index) => ({
+      group,
+      index,
+      value: groupMetricValue(group, metric),
+    }))
+    .sort((left, right) => {
+      if (left.value === null && right.value === null) {
+        return left.index - right.index
+      }
+      if (left.value === null) return 1
+      if (right.value === null) return -1
+      if (left.value === right.value) return left.index - right.index
+      return right.value - left.value
+    })
+    .map(({ group }) => group)
+}
+
+function formatGroupMetric(group: BreakdownGroup, metric: RankingMetric) {
+  if (metric === 'margin_percent') {
+    return formatPercent(group.metrics.margin_percent)
+  }
+  return formatMoney(group.metrics[metric])
+}
+
+function formatPeriodMetric(summary: Summary, metric: RankingMetric) {
+  if (metric === 'margin_percent') {
+    return formatPercent(summary.margin_percent)
+  }
+  return formatMoney(summary[metric])
+}
+
+function barGeometry(values: number[]) {
+  const min = Math.min(0, ...values)
+  const max = Math.max(0, ...values)
+  const range = max - min
+  return {
+    range,
+    zero: range === 0 ? 0 : ((0 - min) / range) * 100,
+  }
+}
 
 const sortLabels: Record<SortKey, string> = {
   profit: 'прибыль',
@@ -168,111 +223,210 @@ function SummaryCard({
   )
 }
 
-interface ChartItem {
-  key: string
-  name: string
-  value: number
-  color?: string
-}
-
-function AmountPie({ items, emptyMessage }: { items: ChartItem[]; emptyMessage: string }) {
-  const data = items.map((item, index) => ({
-    ...item,
-    magnitude: Math.abs(item.value),
-    fill: item.color ?? chartColors[index % chartColors.length],
-  }))
-  const slices = data.filter((item) => item.magnitude > 0)
-
-  return (
-    <>
-      {slices.length > 0 ? (
-        <ChartContainer config={{}} className="aspect-square w-full max-w-[200px] self-center">
-          <PieChart accessibilityLayer>
-            <Pie
-              data={slices}
-              dataKey="magnitude"
-              nameKey="name"
-              outerRadius="92%"
-              stroke="var(--card)"
-              isAnimationActive={false}
-            />
-            <ChartTooltip
-              content={
-                <ChartTooltipContent
-                  hideLabel
-                  formatter={(_, name, item) => (
-                    <>
-                      <span>{name}</span>
-                      <span className="ml-auto tabular-nums">{formatMoney(item.payload.value)}</span>
-                    </>
-                  )}
-                />
-              }
-            />
-          </PieChart>
-        </ChartContainer>
-      ) : (
-        <p className="flex h-[200px] items-center justify-center text-sm text-muted-foreground">
-          {emptyMessage}
-        </p>
-      )}
-      {data.length > 0 && (
-        <ul className="grid gap-2 text-sm">
-          {data.map((item) => (
-            <li key={item.key} className="flex items-center gap-2">
-              <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.fill }} aria-hidden="true" />
-              <span className="min-w-0 wrap-anywhere">{item.name}</span>
-              <span className="ml-auto shrink-0 tabular-nums">{formatMoney(item.value)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+function RankingCard({
+  groups,
+  groupBy,
+  metric,
+  onMetricChange,
+  summary,
+}: {
+  groups: BreakdownGroup[]
+  groupBy: GroupBy
+  metric: RankingMetric
+  onMetricChange: (metric: RankingMetric) => void
+  summary: Summary
+}) {
+  const rows = sortRankedGroups(groups, metric)
+  const values = rows
+    .map((group) => groupMetricValue(group, metric))
+    .filter((value): value is number => value !== null)
+  const { range, zero } = barGeometry(values)
+  const expenseMax = groups.reduce(
+    (max, group) => Math.max(max, group.metrics.expense_total),
+    0,
   )
-}
-
-function ExpenseChart({ summary }: { summary: Summary }) {
-  const items = (Object.keys(expenseLabels) as (keyof typeof expenseLabels)[])
-    .map((key) => ({ key, name: expenseLabels[key], value: summary.expenses[key] }))
-    .sort((left, right) => right.value - left.value)
+  const expenseLeaders =
+    expenseMax > 0
+      ? groups.filter((group) => group.metrics.expense_total === expenseMax)
+      : []
+  const leader =
+    expenseLeaders.length > 0
+      ? `${expenseLeaders.map((group) => group.name).join(', ')} — ${formatMoney(expenseMax)}`
+      : '—'
+  const groupLabel = groupBy === 'product' ? 'Товары' : 'Маркетплейсы'
 
   return (
-    <Card>
-      <CardHeader>
-        <h3 className="font-semibold">Расходы по категориям</h3>
-        <CardDescription>За весь период</CardDescription>
+    <Card role="region" aria-label="Рейтинг за период">
+      <CardHeader className="gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="grid gap-1">
+            <h3 className="font-semibold">{rankingMetricLabels[metric]}</h3>
+            <CardDescription>{groupLabel}</CardDescription>
+          </div>
+          <ToggleGroup
+            type="single"
+            value={metric}
+            onValueChange={(value) => {
+              if (rankingMetrics.some((item) => item.value === value)) {
+                onMetricChange(value as RankingMetric)
+              }
+            }}
+            variant="outline"
+            aria-label="Показатель рейтинга"
+            className="max-w-full flex-wrap"
+          >
+            {rankingMetrics.map((item) => (
+              <ToggleGroupItem key={item.value} value={item.value}>
+                {item.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Лидер по расходам:{' '}
+          <span className="font-medium text-foreground">{leader}</span>
+        </p>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <AmountPie items={items} emptyMessage="За этот период расходов нет" />
+      <CardContent className="flex flex-col gap-4">
+        {rows.length === 0 ? (
+          <p className="flex min-h-[120px] items-center justify-center text-sm text-muted-foreground">
+            Нет данных за период
+          </p>
+        ) : (
+          <ol className="flex flex-col gap-4">
+            {rows.map((group) => {
+              const value = groupMetricValue(group, metric)
+              const label = formatGroupMetric(group, metric)
+              const barLeft =
+                value === null || range === 0
+                  ? zero
+                  : value >= 0
+                    ? zero
+                    : zero - (Math.abs(value) / range) * 100
+              const barWidth =
+                value === null || range === 0
+                  ? 0
+                  : (Math.abs(value) / range) * 100
+              return (
+                <li key={groupKey(group)} className="grid gap-1.5">
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 wrap-anywhere font-medium">
+                      {group.name}
+                    </span>
+                    <span className="shrink-0 tabular-nums">{label}</span>
+                  </div>
+                  <div
+                    className="relative h-3 overflow-hidden rounded-sm bg-muted"
+                    aria-hidden="true"
+                  >
+                    <span
+                      data-zero-axis="true"
+                      className="absolute inset-y-0 w-px bg-foreground/30"
+                      style={{ left: `${zero}%` }}
+                    />
+                    {value !== null && value !== 0 && range > 0 && (
+                      <span
+                        data-bar-sign={value < 0 ? 'negative' : 'positive'}
+                        className={cn(
+                          'absolute inset-y-0 rounded-sm',
+                          value < 0 ? 'bg-destructive' : 'bg-primary',
+                        )}
+                        style={{
+                          left: `${barLeft}%`,
+                          width: `${barWidth}%`,
+                        }}
+                      />
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+        <div className="flex items-baseline justify-between gap-3 border-t pt-3 text-sm font-medium">
+          <span>Итого за период</span>
+          <span className="tabular-nums">{formatPeriodMetric(summary, metric)}</span>
+        </div>
       </CardContent>
     </Card>
   )
 }
 
-function ProfitChart({ groups, groupBy }: { groups: BreakdownGroup[]; groupBy: GroupBy }) {
-  const items = sortGroups(groups, DEFAULT_SORT).map((group) => ({
-    key: groupKey(group),
-    name: group.name,
-    value: group.metrics.profit,
-    color: groupBy === 'marketplace' && (group.key === 'ozon' || group.key === 'wb')
-      ? marketplaceColors[group.key]
-      : undefined,
-  }))
+function ExpenseBreakdownCard({
+  groups,
+  summary,
+  groupBy,
+}: {
+  groups: BreakdownGroup[]
+  summary: Summary
+  groupBy: GroupBy
+}) {
+  const rows = sortRankedGroups(groups, 'expense_total')
+  const expenseKeys = Object.keys(expenseLabels) as (keyof typeof expenseLabels)[]
 
   return (
-    <Card role="region" aria-label="Диаграмма прибыли">
+    <Card role="region" aria-label="Расходы по категориям">
       <CardHeader>
-        <h3 className="font-semibold">Прибыль</h3>
+        <h3 className="font-semibold">Расходы по категориям</h3>
         <CardDescription>
-          {groupBy === 'product' ? 'По товарам' : 'По площадкам'}
-          {items.some((item) => item.value < 0) && ' · Размер сектора по модулю суммы'}
+          {groupBy === 'product' ? 'По товарам' : 'По маркетплейсам'} и итог за период
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <AmountPie
-          items={items}
-          emptyMessage={items.length ? 'Прибыль всех групп равна нулю' : 'Нет данных за период'}
-        />
+      <CardContent className="flex flex-col gap-4">
+        {rows.length > 0 && (
+          <ul className="flex flex-col gap-3">
+            {rows.map((group) => (
+              <li
+                key={groupKey(group)}
+                className="grid gap-2 rounded-lg border p-3"
+              >
+                <div className="flex items-baseline justify-between gap-3 text-sm font-medium">
+                  <span className="min-w-0 wrap-anywhere">{group.name}</span>
+                  <span className="shrink-0 tabular-nums">
+                    {formatMoney(group.metrics.expense_total)}
+                  </span>
+                </div>
+                <dl className="grid grid-cols-3 gap-2 text-xs">
+                  {expenseKeys.map((key) => (
+                    <div key={key} className="grid gap-0.5">
+                      <dt className="text-muted-foreground">
+                        {expenseLabels[key]}
+                      </dt>
+                      <dd className="tabular-nums">
+                        {formatMoney(group.metrics.expenses[key])}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="grid gap-3 border-t pt-3">
+          <div className="flex items-baseline justify-between gap-3 text-sm font-medium">
+            <span>Итого расходов за период</span>
+            <span className="tabular-nums">
+              {formatMoney(summary.expense_total)}
+            </span>
+          </div>
+          <dl className="grid grid-cols-3 gap-2 text-xs">
+            {expenseKeys.map((key) => (
+              <div key={key} className="grid gap-0.5">
+                <dt className="text-muted-foreground">{expenseLabels[key]}</dt>
+                <dd className="tabular-nums">
+                  {formatMoney(summary.expenses[key])}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="flex items-baseline justify-between gap-3 border-t pt-3 text-sm">
+            <span>Себестоимость FIFO</span>
+            <span className="tabular-nums">{formatMoney(summary.cost)}</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Себестоимость FIFO учитывается отдельно и не входит в расходы.
+          </p>
+        </div>
       </CardContent>
     </Card>
   )
@@ -647,14 +801,14 @@ function LoadingBreakdown() {
 
 export function OverviewPage({
   period,
-  onOpenMetric,
   onOpenInventory,
 }: {
   period: Period
-  onOpenMetric: (metric: JournalMetric) => void
   onOpenInventory: () => void
 }) {
   const [groupBy, setGroupBy] = useState<GroupBy>('product')
+  const [rankingMetric, setRankingMetric] =
+    useState<RankingMetric>('expense_total')
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT)
   const [selectedSaleId, setSelectedSaleId] = useState<number | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
@@ -723,21 +877,9 @@ export function OverviewPage({
         className={summaryGrid}
       >
         <h2 className="col-span-full text-lg font-semibold">Показатели за период</h2>
-        <SummaryCard
-          title="Выручка"
-          value={formatMoney(data.revenue)}
-          onClick={() => onOpenMetric('revenue')}
-        />
-        <SummaryCard
-          title="Расходы"
-          value={formatMoney(data.expense_total)}
-          onClick={() => onOpenMetric('expense_total')}
-        />
-        <SummaryCard
-          title="Прибыль"
-          value={formatMoney(data.profit)}
-          onClick={() => onOpenMetric('profit')}
-        />
+        <SummaryCard title="Выручка" value={formatMoney(data.revenue)} />
+        <SummaryCard title="Расходы" value={formatMoney(data.expense_total)} />
+        <SummaryCard title="Прибыль" value={formatMoney(data.profit)} />
         <SummaryCard title="Маржинальность" value={formatPercent(data.margin_percent)} />
         <SummaryCard
           title="В товарах"
@@ -757,7 +899,7 @@ export function OverviewPage({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Диаграммы за период</h2>
+        <h2 className="text-lg font-semibold">Рейтинг за период</h2>
         <ToggleGroup
           type="single"
           value={groupBy}
@@ -767,8 +909,8 @@ export function OverviewPage({
           variant="outline"
           aria-label="Группировка"
         >
-          <ToggleGroupItem value="product">По товарам</ToggleGroupItem>
-          <ToggleGroupItem value="marketplace">По площадкам</ToggleGroupItem>
+          <ToggleGroupItem value="product">Товары</ToggleGroupItem>
+          <ToggleGroupItem value="marketplace">Маркетплейсы</ToggleGroupItem>
         </ToggleGroup>
       </div>
 
@@ -795,8 +937,18 @@ export function OverviewPage({
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2 md:gap-6">
-            <ProfitChart groups={breakdown.data} groupBy={groupBy} />
-            <ExpenseChart summary={data} />
+            <RankingCard
+              groups={breakdown.data}
+              groupBy={groupBy}
+              metric={rankingMetric}
+              onMetricChange={setRankingMetric}
+              summary={data}
+            />
+            <ExpenseBreakdownCard
+              groups={breakdown.data}
+              summary={data}
+              groupBy={groupBy}
+            />
           </div>
           <BreakdownTable
             groups={breakdown.data}

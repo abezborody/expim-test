@@ -162,13 +162,37 @@ it('requests the product breakdown with period and grouping, and renders chart, 
 
   renderApp()
 
-  const chart = await screen.findByRole('region', { name: 'Диаграмма прибыли' })
+  const chart = await screen.findByRole('region', { name: 'Рейтинг за период' })
   await waitFor(() =>
     expect(within(chart).getAllByText('850 ₽').length).toBeGreaterThan(0),
   )
   expect(within(chart).getByText('Товар А')).toBeTruthy()
-  expect(within(chart).getAllByText('760 ₽').length).toBeGreaterThan(0)
+  expect(within(chart).getAllByText('440 ₽').length).toBeGreaterThan(0)
   expect(within(chart).getByText('Товар Б')).toBeTruthy()
+  expect(within(chart).getByRole('radio', { name: 'Расходы' }).getAttribute('aria-checked')).toBe('true')
+  expect(within(chart).getByText(/Лидер по расходам:/).textContent).toContain('Товар А')
+  expect(within(chart).getAllByRole('listitem')).toHaveLength(2)
+  expect(within(chart).getAllByRole('listitem')[0].textContent).toContain('Товар А')
+  expect(within(chart).getAllByRole('listitem')[0].textContent).toContain('850 ₽')
+  expect(within(chart).getAllByRole('listitem')[1].textContent).toContain('Товар Б')
+  expect(within(chart).getAllByRole('listitem')[1].textContent).toContain('440 ₽')
+  expect(within(chart).getByText('1 290 ₽')).toBeTruthy()
+
+  const categoryCard = screen.getByRole('region', { name: 'Расходы по категориям' })
+  expect(within(categoryCard).getAllByRole('listitem')).toHaveLength(2)
+  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('Товар А')
+  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('850 ₽')
+  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('450 ₽')
+  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('150 ₽')
+  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('250 ₽')
+  expect(within(categoryCard).getAllByRole('listitem')[1].textContent).toContain('Товар Б')
+  expect(within(categoryCard).getAllByRole('listitem')[1].textContent).toContain('440 ₽')
+  expect(within(categoryCard).getByText('690 ₽')).toBeTruthy()
+  expect(within(categoryCard).getByText('270 ₽')).toBeTruthy()
+  expect(within(categoryCard).getByText('330 ₽')).toBeTruthy()
+  expect(within(categoryCard).getByText('1 290 ₽')).toBeTruthy()
+  expect(within(categoryCard).getByText('Себестоимость FIFO')).toBeTruthy()
+  expect(within(categoryCard).getByText('4 000 ₽')).toBeTruthy()
 
   const rows = bodyRowNames()
   expect(rows).toHaveLength(2)
@@ -226,16 +250,22 @@ it('switches grouping for chart and table and includes period and grouping in re
   renderApp()
   await screen.findAllByText('Товар А')
 
-  const marketplaceToggle = screen.getByRole('radio', { name: 'По площадкам' })
+  expect(screen.getByRole('radio', { name: 'Товары' }).getAttribute('aria-checked')).toBe('true')
+  const marketplaceToggle = screen.getByRole('radio', { name: 'Маркетплейсы' })
   await user.click(marketplaceToggle)
 
   expect(marketplaceToggle.getAttribute('aria-checked')).toBe('true')
   expect((await screen.findAllByText('Ozon')).length).toBeGreaterThan(0)
-  const chart = await screen.findByRole('region', { name: 'Диаграмма прибыли' })
+  const chart = await screen.findByRole('region', { name: 'Рейтинг за период' })
   await waitFor(() =>
-    expect(within(chart).getAllByText('1 410 ₽').length).toBeGreaterThan(0),
+    expect(within(chart).getAllByText('990 ₽').length).toBeGreaterThan(0),
   )
-  expect(within(chart).getAllByText('200 ₽').length).toBeGreaterThan(0)
+  expect(within(chart).getAllByText('300 ₽').length).toBeGreaterThan(0)
+  expect(within(chart).getAllByRole('listitem')[0].textContent).toContain('Ozon')
+  expect(within(chart).getAllByRole('listitem')[0].textContent).toContain('990 ₽')
+  expect(within(chart).getAllByRole('listitem')[1].textContent).toContain('WB')
+  expect(within(chart).getAllByRole('listitem')[1].textContent).toContain('300 ₽')
+  expect(within(chart).getByText(/Лидер по расходам:/).textContent).toContain('Ozon')
 
   const rows = bodyRowNames()
   expect(rows).toHaveLength(2)
@@ -255,8 +285,15 @@ it('switches grouping for chart and table and includes period and grouping in re
   )
   expect(marketplaceToggle.getAttribute('aria-checked')).toBe('true')
   expect(
-    screen.getByRole('radio', { name: 'По товарам' }).getAttribute('aria-checked'),
+    screen.getByRole('radio', { name: 'Товары' }).getAttribute('aria-checked'),
   ).toBe('false')
+  const categoryCard = screen.getByRole('region', { name: 'Расходы по категориям' })
+  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('Ozon')
+  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('540 ₽')
+  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('220 ₽')
+  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('230 ₽')
+  expect(within(categoryCard).getAllByRole('listitem')[1].textContent).toContain('WB')
+  expect(within(categoryCard).getAllByRole('listitem')[1].textContent).toContain('300 ₽')
 })
 
 it('sorts profit, expenses and margin numerically in both directions and always keeps undefined margin last', async () => {
@@ -269,10 +306,34 @@ it('sorts profit, expenses and margin numerically in both directions and always 
   renderApp()
   await screen.findAllByText('Товар А')
 
-  const chart = screen.getByRole('region', { name: 'Диаграмма прибыли' })
+  const chart = screen.getByRole('region', { name: 'Рейтинг за период' })
+  await user.click(within(chart).getByRole('radio', { name: 'Прибыль' }))
   await waitFor(() =>
     expect(within(chart).getAllByText('−100 ₽').length).toBeGreaterThan(0),
   )
+  expect(within(chart).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+    expect.stringContaining('Товар А'),
+    expect.stringContaining('Товар Б'),
+    expect.stringContaining('Товар В'),
+  ])
+  expect(within(chart).getAllByRole('listitem')[2].textContent).toContain('−100 ₽')
+  const zeroAxis = chart.querySelector('[data-zero-axis="true"]') as HTMLElement
+  expect(zeroAxis).toBeTruthy()
+  expect(Number.parseFloat(zeroAxis.style.left)).toBeGreaterThan(0)
+  const negativeBar = chart.querySelector('[data-bar-sign="negative"]') as HTMLElement
+  expect(negativeBar).toBeTruthy()
+
+  await user.click(within(chart).getByRole('radio', { name: 'Маржа' }))
+  expect(within(chart).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+    expect.stringContaining('Товар Б'),
+    expect.stringContaining('Товар А'),
+    expect.stringContaining('Товар В'),
+  ])
+  expect(within(chart).getAllByRole('listitem')[2].textContent).toContain('—')
+  expect(within(chart).getByText(/Лидер по расходам:/).textContent).toContain('Товар А')
+  await user.click(within(chart).getByRole('radio', { name: 'Выручка' }))
+  expect(within(chart).getAllByRole('listitem')[0].textContent).toContain('Товар А')
+  expect(within(chart).getByText(/Лидер по расходам:/).textContent).toContain('Товар А')
 
   expect(bodyRowNames().map((row) => row?.slice(0, 7))).toEqual([
     'Товар А',
@@ -335,6 +396,133 @@ it('sorts profit, expenses and margin numerically in both directions and always 
   expect(allRows[allRows.length - 1].textContent).toContain('1 610 ₽')
 })
 
+it('keeps ties stable, places null margin last, shows zero groups and keeps the expense leader across metrics', async () => {
+  const user = userEvent.setup()
+  const groups = [
+    {
+      key: 1,
+      name: 'Товар А',
+      metrics: {
+        sold_quantity: 1,
+        revenue: 100000,
+        cost: 0,
+        expenses: { commission: 20000, logistics: 10000, advertising: 60000 },
+        expense_total: 90000,
+        profit: 10000,
+        margin_percent: '10.00',
+      },
+      sale_ids: [1],
+    },
+    {
+      key: 2,
+      name: 'Товар Б',
+      metrics: {
+        sold_quantity: 1,
+        revenue: 500000,
+        cost: 0,
+        expenses: { commission: 30000, logistics: 10000, advertising: 10000 },
+        expense_total: 50000,
+        profit: 200000,
+        margin_percent: '40.00',
+      },
+      sale_ids: [2],
+    },
+    {
+      key: 3,
+      name: 'Товар В',
+      metrics: {
+        sold_quantity: 1,
+        revenue: 200000,
+        cost: 0,
+        expenses: { commission: 30000, logistics: 10000, advertising: 10000 },
+        expense_total: 50000,
+        profit: 20000,
+        margin_percent: '10.00',
+      },
+      sale_ids: [3],
+    },
+    {
+      key: 4,
+      name: 'Товар Г',
+      metrics: {
+        sold_quantity: 1,
+        revenue: 0,
+        cost: 0,
+        expenses: { commission: 0, logistics: 0, advertising: 0 },
+        expense_total: 0,
+        profit: -10000,
+        margin_percent: null,
+      },
+      sale_ids: [4],
+    },
+  ]
+  server.use(
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.get('/api/analytics/breakdown', () => HttpResponse.json(groups)),
+  )
+
+  renderApp()
+  const ranking = await screen.findByRole('region', { name: 'Рейтинг за период' })
+
+  expect(within(ranking).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+    expect.stringContaining('Товар А'),
+    expect.stringContaining('Товар Б'),
+    expect.stringContaining('Товар В'),
+    expect.stringContaining('Товар Г'),
+  ])
+  expect(within(ranking).getAllByRole('listitem')[0].textContent).toContain('900 ₽')
+  expect(within(ranking).getAllByRole('listitem')[1].textContent).toContain('500 ₽')
+  expect(within(ranking).getAllByRole('listitem')[2].textContent).toContain('500 ₽')
+  expect(within(ranking).getAllByRole('listitem')[3].textContent).toContain('0 ₽')
+  expect(within(ranking).getByText(/Лидер по расходам:/).textContent).toContain('Товар А')
+
+  for (const [metric, expectedOrder] of [
+    ['Выручка', ['Товар Б', 'Товар В', 'Товар А', 'Товар Г']],
+    ['Прибыль', ['Товар Б', 'Товар В', 'Товар А', 'Товар Г']],
+    ['Маржа', ['Товар Б', 'Товар А', 'Товар В', 'Товар Г']],
+  ] as const) {
+    await user.click(within(ranking).getByRole('radio', { name: metric }))
+    const rows = within(ranking).getAllByRole('listitem')
+    expect(rows.map((row) => row.textContent)).toEqual(
+      expectedOrder.map((name) => expect.stringContaining(name)),
+    )
+    expect(within(ranking).getByText(/Лидер по расходам:/).textContent).toContain(
+      'Товар А',
+    )
+    expect(within(ranking).getByText(/Лидер по расходам:/).textContent).toContain(
+      '900 ₽',
+    )
+  }
+  expect(within(ranking).getAllByRole('listitem')[3].textContent).toContain('—')
+  expect(ranking.textContent).not.toContain('NaN')
+  expect(ranking.textContent).not.toContain('Infinity')
+
+  await user.click(within(ranking).getByRole('radio', { name: 'Прибыль' }))
+  const zeroAxis = ranking.querySelector('[data-zero-axis="true"]') as HTMLElement
+  expect(Number.parseFloat(zeroAxis.style.left)).toBeGreaterThan(0)
+  expect(ranking.querySelector('[data-bar-sign="negative"]')).toBeTruthy()
+})
+
+it('switches the ranking metric from the keyboard', async () => {
+  const user = userEvent.setup()
+  server.use(
+    http.get('/api/analytics/summary', () => HttpResponse.json(summary)),
+    http.get('/api/analytics/breakdown', () => HttpResponse.json(productGroups)),
+  )
+
+  renderApp()
+  const ranking = await screen.findByRole('region', { name: 'Рейтинг за период' })
+  const expenses = within(ranking).getByRole('radio', { name: 'Расходы' })
+  expenses.focus()
+  await user.keyboard('{ArrowRight}')
+  const revenue = within(ranking).getByRole('radio', { name: 'Выручка' })
+  expect(document.activeElement).toBe(revenue)
+  await user.keyboard(' ')
+  expect(revenue.getAttribute('aria-checked')).toBe('true')
+  expect(within(ranking).getAllByRole('listitem')[0].textContent).toContain('4 500 ₽')
+  expect(within(ranking).getAllByRole('listitem')[1].textContent).toContain('2 400 ₽')
+})
+
 it('shows an empty breakdown for a period without sales while keeping available stock visible', async () => {
   server.use(
     http.get('/api/analytics/summary', () =>
@@ -359,8 +547,11 @@ it('shows an empty breakdown for a period without sales while keeping available 
   expect(await screen.findByText('За этот период продаж нет')).toBeTruthy()
   expect(screen.getByText('В товарах')).toBeTruthy()
   expect(screen.getByText('3 800 ₽')).toBeTruthy()
-  const chart = screen.getByRole('region', { name: 'Диаграмма прибыли' })
+  const chart = screen.getByRole('region', { name: 'Рейтинг за период' })
   expect(within(chart).getByText('Нет данных за период')).toBeTruthy()
+  expect(chart.textContent).not.toContain('NaN')
+  const categoryCard = screen.getByRole('region', { name: 'Расходы по категориям' })
+  expect(within(categoryCard).getAllByText('0 ₽').length).toBeGreaterThanOrEqual(4)
   const table = screen.getByRole('table')
   expect(within(table).queryByText('Товар А')).toBeNull()
   const rows = within(table).getAllByRole('row')

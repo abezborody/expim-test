@@ -91,56 +91,35 @@ test.afterEach(async ({ request }) => {
   expect(response.status()).toBe(204)
 })
 
-test('financial indicators open the sales journal for the chosen metric and keep the filter', async ({
+test('keeps financial indicators static and opens the standalone journal with the shared filter', async ({
   page,
 }) => {
   await page.goto('/')
-  let summary = page.getByRole('region', { name: 'Показатели за период' })
+  const summary = page.getByRole('region', { name: 'Показатели за период' })
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
   await setPeriod(page, '2026-12-03', '2026-12-07')
 
-  for (const metric of [
-    { button: /Прибыль/, title: 'Прибыль' },
-    { button: /Выручка/, title: 'Выручка' },
-    { button: /Расходы/, title: 'Расходы' },
-  ]) {
-    if (metric.title !== 'Прибыль') {
-      await navigate(page, 'Обзор', '#overview')
-      await expect(
-        page.getByRole('heading', { name: 'Финансовый обзор', exact: true }),
-      ).toBeVisible()
-      summary = page.getByRole('region', { name: 'Показатели за период' })
-      await expect(summary).toBeVisible()
-    }
-    const indicator = summary.getByRole('button', { name: metric.button })
-    await indicator.focus()
-    await expect(indicator).toBeFocused()
-    await page.keyboard.press('Enter')
-
+  for (const title of ['Выручка', 'Расходы', 'Прибыль']) {
+    const card = summary.getByRole('group', { name: title })
+    await expect(card).toBeVisible()
+    await expect(card.getByRole('button')).toHaveCount(0)
+    await card.click()
     await expect(
-      page.getByRole('heading', { name: 'Журнал продаж', exact: true }),
+      page.getByRole('heading', { name: 'Финансовый обзор', exact: true }),
     ).toBeVisible()
-    await expect(
-      page.getByRole('heading', {
-        name: `Продажи · ${metric.title}`,
-        exact: true,
-      }),
-    ).toBeVisible()
-    await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-03')
-    await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
-    await expect(page.getByText('Только продажи · 3 из 5 операций')).toBeVisible()
-    const rows = bodyRows(page)
-    await expect(rows).toHaveCount(3)
-    await expect(rows.first()).toContainText('05.12.2026')
-    await expect(rows.last()).toContainText('07.12.2026')
-    await expect(page.getByRole('table')).not.toContainText('Поступление')
-    await expect(page.getByRole('table')).not.toContainText('03.12.2026')
+    expect(new URL(page.url()).hash).not.toContain('#journal')
   }
 
-  await page.getByRole('link', { name: 'Все операции', exact: true }).click()
+  await navigate(page, 'Операции', '#journal')
   await expect(page.getByRole('heading', { name: 'Журнал', exact: true })).toBeVisible()
-  await expect(bodyRows(page)).toHaveCount(5)
+  await expect(page.getByLabel('Начало периода')).toHaveValue('2026-12-03')
+  await expect(page.getByLabel('Конец периода')).toHaveValue('2026-12-07')
+  const rows = bodyRows(page)
+  await expect(rows).toHaveCount(5)
   await expect(page.getByRole('table')).toContainText('Поступление')
+  await expect(rows.filter({ hasText: '05.12.2026' })).toHaveCount(1)
+  await expect(rows.filter({ hasText: '06.12.2026' })).toHaveCount(1)
+  await expect(rows.filter({ hasText: '07.12.2026' })).toHaveCount(1)
 })
 
 test('group expansion lists only linked sales and opens the same panel as the journal', async ({
