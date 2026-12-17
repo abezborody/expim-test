@@ -101,7 +101,7 @@ it('opens the overview for the default period and renders static server metrics,
   }
   expect(within(summaryPanel).getByRole('button', { name: /В товарах/ })).toBeTruthy()
 
-  const ranking = screen.getByRole('region', { name: 'Рейтинг за период' })
+  const ranking = screen.getByRole('region', { name: 'Аналитика за период' })
   expect(within(ranking).getByRole('radio', { name: 'Расходы' }).getAttribute('aria-checked')).toBe('true')
   expect(within(ranking).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
     expect.stringContaining('Товар А'),
@@ -253,7 +253,7 @@ it('shows zero sales with dashed percentages and keeps available stock', async (
   expect(screen.getAllByText('Комиссия').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Логистика').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Реклама').length).toBeGreaterThan(0)
-  const ranking = screen.getByRole('region', { name: 'Рейтинг за период' })
+  const ranking = screen.getByRole('region', { name: 'Аналитика за период' })
   expect(within(ranking).getByText('Нет данных за период')).toBeTruthy()
   expect(within(ranking).getByText(/Лидер по расходам:/).textContent).toContain('—')
   expect(ranking.textContent).not.toContain('NaN')

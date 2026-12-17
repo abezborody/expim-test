@@ -223,6 +223,66 @@ function SummaryCard({
   )
 }
 
+function segmentColor(index: number) {
+  return index === 0 ? 'var(--primary)' : `oklch(68% 0.14 ${(180 + (index - 1) * 137.5) % 360})`
+}
+
+function distribution(values: number[], total: number) {
+  let end = 0
+  const stops = values.map((value, index) => {
+    const start = end
+    end += (value / total) * 100
+    return `${segmentColor(index)} ${start}% ${end}%`
+  })
+  return `conic-gradient(${stops.join(', ')})`
+}
+
+function MarginRings({ rows }: { rows: BreakdownGroup[] }) {
+  const scale = rows.reduce((max, group) => {
+    const margin = groupMetricValue(group, 'margin_percent')
+    return Math.max(max, Math.abs(margin ?? 0))
+  }, 100)
+
+  return (
+    <div className="grid gap-5">
+      <ol className="flex flex-wrap justify-center gap-y-6">
+        {rows.map((group) => {
+          const margin = groupMetricValue(group, 'margin_percent')
+          const loss = margin !== null && margin < 0
+          const color = loss ? 'var(--destructive)' : 'var(--primary)'
+          const arc = (Math.abs(margin ?? 0) / scale) * 100
+          return (
+            <li key={groupKey(group)} className="grid w-1/2 min-w-32 justify-items-center gap-3">
+              <div
+                className={cn(
+                  'grid aspect-square w-[90%] max-w-44 place-items-center rounded-full',
+                  margin === null && 'border-2 border-dashed border-muted-foreground/40',
+                )}
+                style={margin === null ? undefined : {
+                  backgroundImage: `conic-gradient(${color} ${arc}%, var(--muted) 0)`,
+                }}
+              >
+                <span className={cn(
+                  'grid aspect-square w-[78%] place-items-center rounded-full bg-card text-center text-base font-semibold tabular-nums wrap-anywhere md:text-lg',
+                  loss && 'text-destructive',
+                )}>
+                  {formatPercent(group.metrics.margin_percent)}
+                </span>
+              </div>
+              <span className="text-center text-sm font-medium wrap-anywhere">{group.name}</span>
+            </li>
+          )
+        })}
+      </ol>
+      {scale > 100 && (
+        <p className="text-center text-xs text-muted-foreground">
+          Полный круг соответствует {scale.toLocaleString('ru-RU')}% по модулю
+        </p>
+      )}
+    </div>
+  )
+}
+
 function RankingCard({
   groups,
   groupBy,
@@ -241,6 +301,8 @@ function RankingCard({
     .map((group) => groupMetricValue(group, metric))
     .filter((value): value is number => value !== null)
   const { range, zero } = barGeometry(values)
+  const total = metric === 'margin_percent' ? 0 : summary[metric]
+  const showRing = total > 0 && values.length > 0 && values.every(value => value >= 0)
   const expenseMax = groups.reduce(
     (max, group) => Math.max(max, group.metrics.expense_total),
     0,
@@ -256,7 +318,7 @@ function RankingCard({
   const groupLabel = groupBy === 'product' ? 'Товары' : 'Маркетплейсы'
 
   return (
-    <Card role="region" aria-label="Рейтинг за период">
+    <Card role="region" aria-label="Аналитика за период">
       <CardHeader className="gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="grid gap-1">
@@ -272,26 +334,53 @@ function RankingCard({
               }
             }}
             variant="outline"
-            aria-label="Показатель рейтинга"
+            aria-label="Показатель аналитики"
             className="max-w-full flex-wrap"
           >
             {rankingMetrics.map((item) => (
-              <ToggleGroupItem key={item.value} value={item.value}>
+              <ToggleGroupItem key={item.value} value={item.value} className="max-md:px-1.5 max-md:text-xs">
                 {item.label}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         </div>
-        <p className="text-sm text-muted-foreground">
+        <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
           Лидер по расходам:{' '}
           <span className="font-medium text-foreground">{leader}</span>
         </p>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="flex flex-1 flex-col justify-center gap-4">
         {rows.length === 0 ? (
           <p className="flex min-h-[120px] items-center justify-center text-sm text-muted-foreground">
             Нет данных за период
           </p>
+        ) : metric === 'margin_percent' ? (
+          <MarginRings rows={rows} />
+        ) : showRing ? (
+          <div className="flex flex-col items-center justify-center gap-6">
+            <div
+              className="grid size-52 place-items-center md:size-64 rounded-full"
+              style={{ backgroundImage: distribution(values, total) }}
+            >
+              <div className="grid size-36 content-center md:size-44 gap-1 rounded-full bg-card px-2 text-center">
+                <span className="text-xs text-muted-foreground">Итого за период</span>
+                <span className="wrap-anywhere text-lg font-semibold tabular-nums">
+                  {formatPeriodMetric(summary, metric)}
+                </span>
+              </div>
+            </div>
+            <ol className="w-full min-w-0 divide-y">
+              {rows.map((group, index) => (
+                <li key={groupKey(group)} className="flex items-center gap-2 py-3 text-sm">
+                  <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ backgroundColor: segmentColor(index) }} />
+                  <span className="flex-1 wrap-anywhere">{group.name}</span>
+                  <span className="wrap-anywhere text-right font-semibold tabular-nums">
+                    {formatGroupMetric(group, metric)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
         ) : (
           <ol className="flex flex-col gap-4">
             {rows.map((group) => {
@@ -343,12 +432,35 @@ function RankingCard({
             })}
           </ol>
         )}
-        <div className="flex items-baseline justify-between gap-3 border-t pt-3 text-sm font-medium">
-          <span>Итого за период</span>
-          <span className="tabular-nums">{formatPeriodMetric(summary, metric)}</span>
-        </div>
+        {!showRing && (
+          <div className="flex items-baseline justify-between gap-3 border-t pt-3 text-sm font-medium">
+            <span>Итого за период</span>
+            <span className="tabular-nums">{formatPeriodMetric(summary, metric)}</span>
+          </div>
+        )}
       </CardContent>
     </Card>
+  )
+}
+
+function ExpenseEquation({ metrics }: { metrics: Pick<Summary, 'expenses' | 'expense_total'> }) {
+  const keys = Object.keys(expenseLabels) as (keyof typeof expenseLabels)[]
+  return (
+    <div className="grid grid-cols-3 items-center gap-y-2 text-center text-sm tabular-nums">
+      {keys.map((key, index) => (
+        <div key={key} className="relative min-w-0 px-1">
+          {index > 0 && (
+            <span className="absolute top-1/2 left-0 -translate-1/2 text-muted-foreground">+</span>
+          )}
+          <div className="text-xs text-muted-foreground">{expenseLabels[key]}</div>
+          <div className="wrap-anywhere font-medium">{formatMoney(metrics.expenses[key])}</div>
+        </div>
+      ))}
+      <div className="col-span-full flex justify-between gap-2 border-t pt-2 font-semibold">
+        <span>= Расходы</span>
+        <span className="wrap-anywhere">{formatMoney(metrics.expense_total)}</span>
+      </div>
+    </div>
   )
 }
 
@@ -362,8 +474,6 @@ function ExpenseBreakdownCard({
   groupBy: GroupBy
 }) {
   const rows = sortRankedGroups(groups, 'expense_total')
-  const expenseKeys = Object.keys(expenseLabels) as (keyof typeof expenseLabels)[]
-
   return (
     <Card role="region" aria-label="Расходы по категориям">
       <CardHeader>
@@ -380,45 +490,17 @@ function ExpenseBreakdownCard({
                 key={groupKey(group)}
                 className="grid gap-2 rounded-lg border p-3"
               >
-                <div className="flex items-baseline justify-between gap-3 text-sm font-medium">
-                  <span className="min-w-0 wrap-anywhere">{group.name}</span>
-                  <span className="shrink-0 tabular-nums">
-                    {formatMoney(group.metrics.expense_total)}
-                  </span>
-                </div>
-                <dl className="grid grid-cols-3 gap-2 text-xs">
-                  {expenseKeys.map((key) => (
-                    <div key={key} className="grid gap-0.5">
-                      <dt className="text-muted-foreground">
-                        {expenseLabels[key]}
-                      </dt>
-                      <dd className="tabular-nums">
-                        {formatMoney(group.metrics.expenses[key])}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
+                <h4 className="wrap-anywhere text-sm font-semibold">{group.name}</h4>
+                <ExpenseEquation metrics={group.metrics} />
               </li>
             ))}
           </ul>
         )}
-        <div className="grid gap-3 border-t pt-3">
-          <div className="flex items-baseline justify-between gap-3 text-sm font-medium">
-            <span>Итого расходов за период</span>
-            <span className="tabular-nums">
-              {formatMoney(summary.expense_total)}
-            </span>
+        <div className="grid gap-3">
+          <div className="grid gap-2 rounded-lg bg-muted p-3">
+            <h4 className="text-sm font-semibold">Итого расходов за период</h4>
+            <ExpenseEquation metrics={summary} />
           </div>
-          <dl className="grid grid-cols-3 gap-2 text-xs">
-            {expenseKeys.map((key) => (
-              <div key={key} className="grid gap-0.5">
-                <dt className="text-muted-foreground">{expenseLabels[key]}</dt>
-                <dd className="tabular-nums">
-                  {formatMoney(summary.expenses[key])}
-                </dd>
-              </div>
-            ))}
-          </dl>
           <div className="flex items-baseline justify-between gap-3 border-t pt-3 text-sm">
             <span>Себестоимость FIFO</span>
             <span className="tabular-nums">{formatMoney(summary.cost)}</span>
@@ -774,7 +856,7 @@ function LoadingBreakdown() {
       <p role="status" className="sr-only">
         Загрузка разбивки…
       </p>
-      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+      <div className="grid gap-4 @min-[850px]/main:grid-cols-2 md:gap-6">
         {Array.from({ length: 2 }, (_, index) => (
           <Card key={index}>
             <CardHeader>
@@ -899,7 +981,7 @@ export function OverviewPage({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Рейтинг за период</h2>
+        <h2 className="text-lg font-semibold">Аналитика за период</h2>
         <ToggleGroup
           type="single"
           value={groupBy}
@@ -936,7 +1018,7 @@ export function OverviewPage({
         <LoadingBreakdown />
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+          <div className="grid gap-4 @min-[850px]/main:grid-cols-2 md:gap-6">
             <RankingCard
               groups={breakdown.data}
               groupBy={groupBy}

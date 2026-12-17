@@ -162,7 +162,7 @@ it('requests the product breakdown with period and grouping, and renders chart, 
 
   renderApp()
 
-  const chart = await screen.findByRole('region', { name: 'Рейтинг за период' })
+  const chart = await screen.findByRole('region', { name: 'Аналитика за период' })
   await waitFor(() =>
     expect(within(chart).getAllByText('850 ₽').length).toBeGreaterThan(0),
   )
@@ -256,7 +256,7 @@ it('switches grouping for chart and table and includes period and grouping in re
 
   expect(marketplaceToggle.getAttribute('aria-checked')).toBe('true')
   expect((await screen.findAllByText('Ozon')).length).toBeGreaterThan(0)
-  const chart = await screen.findByRole('region', { name: 'Рейтинг за период' })
+  const chart = await screen.findByRole('region', { name: 'Аналитика за период' })
   await waitFor(() =>
     expect(within(chart).getAllByText('990 ₽').length).toBeGreaterThan(0),
   )
@@ -306,7 +306,7 @@ it('sorts profit, expenses and margin numerically in both directions and always 
   renderApp()
   await screen.findAllByText('Товар А')
 
-  const chart = screen.getByRole('region', { name: 'Рейтинг за период' })
+  const chart = screen.getByRole('region', { name: 'Аналитика за период' })
   await user.click(within(chart).getByRole('radio', { name: 'Прибыль' }))
   await waitFor(() =>
     expect(within(chart).getAllByText('−100 ₽').length).toBeGreaterThan(0),
@@ -462,7 +462,7 @@ it('keeps ties stable, places null margin last, shows zero groups and keeps the 
   )
 
   renderApp()
-  const ranking = await screen.findByRole('region', { name: 'Рейтинг за период' })
+  const ranking = await screen.findByRole('region', { name: 'Аналитика за период' })
 
   expect(within(ranking).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
     expect.stringContaining('Товар А'),
@@ -511,7 +511,7 @@ it('switches the ranking metric from the keyboard', async () => {
   )
 
   renderApp()
-  const ranking = await screen.findByRole('region', { name: 'Рейтинг за период' })
+  const ranking = await screen.findByRole('region', { name: 'Аналитика за период' })
   const expenses = within(ranking).getByRole('radio', { name: 'Расходы' })
   expenses.focus()
   await user.keyboard('{ArrowRight}')
@@ -547,7 +547,7 @@ it('shows an empty breakdown for a period without sales while keeping available 
   expect(await screen.findByText('За этот период продаж нет')).toBeTruthy()
   expect(screen.getByText('В товарах')).toBeTruthy()
   expect(screen.getByText('3 800 ₽')).toBeTruthy()
-  const chart = screen.getByRole('region', { name: 'Рейтинг за период' })
+  const chart = screen.getByRole('region', { name: 'Аналитика за период' })
   expect(within(chart).getByText('Нет данных за период')).toBeTruthy()
   expect(chart.textContent).not.toContain('NaN')
   const categoryCard = screen.getByRole('region', { name: 'Расходы по категориям' })

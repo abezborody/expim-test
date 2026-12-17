@@ -173,7 +173,7 @@ test('shows SPEC product and marketplace rows, chart labels, summary total and k
     '?date_from=2026-12-01&date_to=2026-12-07&group_by=product',
   )
 
-  const chart = page.getByRole('region', { name: 'Рейтинг за период' })
+  const chart = page.getByRole('region', { name: 'Аналитика за период' })
   for (const text of ['Товар А', 'Товар Б', '850 ₽', '440 ₽']) {
     await expect(chart.getByText(text, { exact: true }).first()).toBeVisible()
   }
@@ -345,7 +345,7 @@ test('shows empty groups for 03.12 while keeping closing stock visible', async (
     page.getByText('За этот период продаж нет', { exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByRole('region', { name: 'Рейтинг за период' }).getByText(
+    page.getByRole('region', { name: 'Аналитика за период' }).getByText(
       'Нет данных за период',
       { exact: true },
     ),
@@ -434,7 +434,7 @@ test('rapid grouping changes keep the latest selection when an earlier response 
     'Товар Б',
   ])
   await expect(
-    page.getByRole('region', { name: 'Рейтинг за период' }),
+    page.getByRole('region', { name: 'Аналитика за период' }),
   ).toContainText('Товары')
   await page.unroute('**/api/analytics/breakdown*')
 })
@@ -463,12 +463,14 @@ test('renders negative values and keeps undefined margin last among numeric perc
   const summary = page.getByRole('region', { name: 'Показатели за период' })
   await expect(summary.getByText('−110 ₽', { exact: true })).toBeVisible()
   await expect(summary.getByRole('group', { name: 'Маржинальность' }).getByText('−36,67%', { exact: true })).toBeVisible()
-  const chart = page.getByRole('region', { name: 'Рейтинг за период' })
+  const chart = page.getByRole('region', { name: 'Аналитика за период' })
   await chart.getByRole('radio', { name: 'Прибыль' }).click()
   await expect(chart.getByText('−100 ₽', { exact: true }).first()).toBeVisible()
   await expect(chart.getByText('−110 ₽', { exact: true }).first()).toBeVisible()
   await expect(chart.locator('[data-bar-sign="negative"]').first()).toBeVisible()
   await chart.getByRole('radio', { name: 'Маржа' }).click()
+  await expect(chart.locator('[style*="conic-gradient"]')).toHaveCount(2)
+  await expect(chart.locator('[data-zero-axis]')).toHaveCount(0)
   await expect(chart.getByRole('listitem').nth(2)).toContainText('—')
   await expect(chart.getByText(/Лидер по расходам:/)).toContainText('Товар В')
   expect(await footerCells(page)).toEqual([
@@ -530,7 +532,7 @@ test('retries a failed breakdown read from the keyboard while summary stays visi
   await expect(bodyRows(page)).toHaveCount(2)
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
   await expect(
-    page.getByRole('region', { name: 'Рейтинг за период' }).getByText('Товар А', {
+    page.getByRole('region', { name: 'Аналитика за период' }).getByText('Товар А', {
       exact: true,
     }).first(),
   ).toBeVisible()

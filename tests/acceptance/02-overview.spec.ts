@@ -157,13 +157,16 @@ test('shows the default period overview from the live API and expense categories
     await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
     await expect(page.getByText(value, { exact: true }).first()).toBeVisible()
   }
-  const ranking = page.getByRole('region', { name: 'Рейтинг за период' })
+  const ranking = page.getByRole('region', { name: 'Аналитика за период' })
   await expect(ranking.getByRole('radio', { name: 'Расходы' })).toHaveAttribute('aria-checked', 'true')
   await expect(ranking.getByText('850 ₽', { exact: true })).toBeVisible()
   await expect(ranking.getByText('440 ₽', { exact: true })).toBeVisible()
   await expect(ranking.getByText(/Лидер по расходам:/)).toContainText('Товар А')
   await expect(ranking.getByText('1 290 ₽', { exact: true })).toBeVisible()
   const expenseBreakdown = page.getByRole('region', { name: 'Расходы по категориям' })
+  await expect(ranking.locator('[style*="conic-gradient"]')).toBeVisible()
+  await expect(expenseBreakdown.getByText('+', { exact: true })).toHaveCount(6)
+  await expect(expenseBreakdown.getByText('= Расходы')).toHaveCount(3)
   for (const text of ['450 ₽', '150 ₽', '250 ₽', '1 290 ₽', 'Себестоимость FIFO', '4 000 ₽']) {
     await expect(expenseBreakdown.getByText(text, { exact: true }).first()).toBeVisible()
   }
@@ -178,9 +181,9 @@ test('shows the default period overview from the live API and expense categories
 
 test('labels the charts and opens a calendar from each date field', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Рейтинг за период' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Аналитика за период' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Отчет по товарам', exact: true })).toBeVisible()
-  const ranking = page.getByRole('region', { name: 'Рейтинг за период' })
+  const ranking = page.getByRole('region', { name: 'Аналитика за период' })
   await expect(ranking.getByRole('radio', { name: 'Расходы' })).toHaveAttribute('aria-checked', 'true')
   await expect(ranking.getByRole('radio', { name: 'Выручка' })).toBeVisible()
   await expect(ranking.getByRole('radio', { name: 'Прибыль' })).toBeVisible()
@@ -275,7 +278,7 @@ test('shows zero-sales days 03 and 04 with closing stock and dashed percentages'
   ).toBeVisible()
   await expect(page.getByRole('group', { name: 'Маржинальность' }).getByText('—', { exact: true })).toBeVisible()
   await expect(page.getByText('6 800 ₽', { exact: true })).toBeVisible()
-  const ranking = page.getByRole('region', { name: 'Рейтинг за период' })
+  const ranking = page.getByRole('region', { name: 'Аналитика за период' })
   await expect(ranking.getByText('Нет данных за период', { exact: true })).toBeVisible()
   const totals04 = await getInventoryTotals(request, '2026-12-04')
   expect(totals04).toEqual({ quantity: 9, value: 680000 })
