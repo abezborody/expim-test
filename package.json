@@ -1,11 +1,24 @@
 {
   "name": "expim",
   "private": true,
-  "workspaces": ["apps/web"],
+  "workspaces": [
+    "apps/web"
+  ],
   "scripts": {
     "dev:api": "uv run --directory apps/api fastapi dev",
     "dev:web": "npm run dev -w apps/web",
     "build": "npm run build -w apps/web",
-    "test": "uv run --directory apps/api pytest && npm run build"
+    "test": "npm run test:api && npm run test:web",
+    "test:api": "uv run --directory apps/api pytest",
+    "test:web": "npm run test -w apps/web --",
+    "test:e2e": "playwright test",
+    "test:coverage": "npm run test:api -- --cov=app --cov-branch --cov-report=term-missing --cov-report=html && npm run test:web -- --coverage",
+    "check": "uv run --directory apps/api ruff check . ../../tests/acceptance && oxlint apps/web/src tests/acceptance playwright.config.ts && tsc --noEmit -p tsconfig.e2e.json && npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "oxlint": "1.68.0",
+    "playwright": "1.65.1",
+    "typescript": "~6.0.3"
   }
 }

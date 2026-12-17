@@ -4,7 +4,7 @@
 
 ## Запуск
 
-Нужны Python 3.12+, uv, Node.js 22.12+ и npm. Выполните из корня проекта.
+Нужны Python 3.12+, uv, Node.js 22.13+ (ветка 22), 24 или 26+ и npm. Выполните из корня проекта.
 
 ```sh
 npm install
@@ -19,9 +19,22 @@ uv sync --directory apps/api
 
 ## Проверки
 
-- `npm test` запускает тесты API, проверку TypeScript и сборку SPA.
-- `uv run --directory apps/api pytest` проверяет только API.
-- `npm run build` собирает статику в apps/web/dist. Для размещения сборки потребуется маршрутизация /api к FastAPI.
+Этап 6.1 охватывает подключение SPA к API. Финансовые сценарии из [задания QA](docs/agents/qa.md) добавляем вместе с реализацией на этапе 7. Все команды выполняются из корня после установки зависимостей.
+
+| Команда | Назначение |
+|---|---|
+| `npm test` | Тесты API и компонентные тесты SPA |
+| `npm run test:api` | pytest, FastAPI TestClient и генеративные тесты Hypothesis |
+| `npm run test:web` | Vitest, jsdom, React Testing Library, user-event и MSW |
+| `npm run test:coverage` | Покрытие Python через pytest-cov и TypeScript через V8 |
+| `npm run test:e2e` | Playwright с Chromium на ширинах 390 и 1280 px |
+| `npm run check` | Ruff, Oxlint, TypeScript для E2E и SPA, сборка Vite и `npm test` |
+
+Перед первым запуском E2E установите браузер через `npx playwright install chromium`. Playwright самостоятельно запускает FastAPI на 127.0.0.1:18000 и Vite на 127.0.0.1:15173. Оба порта должны быть свободны. Первый сценарий проверяет подключение через прокси и ширину страницы. Второй прерывает запрос и повторяет его с клавиатуры уже с настоящим API.
+
+pytest задаёт временный путь SQLite через `EXPIM_DATABASE_URL` для каждого клиента, E2E — для каждого запуска сервера. На этапе 7 подключите этот параметр при инициализации БД. Пока сервер обслуживает только проверку доступности и к БД не обращается.
+
+HTML-отчёты сохраняются в `apps/api/coverage/index.html` и `apps/web/coverage/index.html`. Отдельно запустить покрытие SPA можно командой `npm run test:web -- --coverage`. Трассировки неудачных E2E остаются в `test-results/`.
 
 ## Документы
 
