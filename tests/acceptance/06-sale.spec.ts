@@ -166,9 +166,6 @@ async function navigateByKeyboard(page: Page, name: string) {
     await link.focus()
     await expect(link).toBeFocused()
     await page.keyboard.press('Enter')
-    if (await sheet.isVisible()) {
-      await page.keyboard.press('Escape')
-    }
     await expect(sheet).toHaveCount(0)
   } else {
     const link = page.getByRole('link', { name, exact: true })

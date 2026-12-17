@@ -84,7 +84,6 @@ async function navigate(page: Page, name: string, hash: string): Promise<void> {
     await expect(sheet).toBeVisible()
     await sheet.getByRole('link', { name, exact: true }).click()
     await expect.poll(() => new URL(page.url()).hash).toBe(hash)
-    if (await sheet.isVisible()) await page.keyboard.press('Escape')
     await expect(sheet).toHaveCount(0)
   } else {
     await page
