@@ -9,7 +9,6 @@ import {
 } from '@/components/ui/card'
 import type { GroupBy, Summary } from '@/lib/api'
 import { reportHref } from '@/lib/expense-links'
-import { formatMoney } from '@/lib/format'
 import type { Period } from '@/lib/period'
 
 type CategoryMetric = 'commission' | 'logistics' | 'advertising'
@@ -21,12 +20,32 @@ const expenseCategories: { metric: CategoryMetric; label: string }[] = [
   { metric: 'advertising', label: 'Реклама' },
 ]
 
+const wholeNumberFormat = new Intl.NumberFormat('ru-RU', {
+  maximumFractionDigits: 0,
+})
+
+function formatBlockMoney(kopecks: number, fractionDigits: 0 | 2): string {
+  const negative = kopecks < 0
+  const absolute = BigInt(negative ? -kopecks : kopecks)
+  const whole = absolute / 100n
+  const fraction = absolute % 100n
+  const wholeText = wholeNumberFormat
+    .format(whole)
+    .replace(/[\u00A0\u202F]/g, ' ')
+  const amount =
+    fractionDigits === 2
+      ? `${wholeText},${fraction.toString().padStart(2, '0')}`
+      : wholeText
+  return `${negative ? '−' : ''}${amount} ₽`
+}
+
 function formatShare(amount: number, total: number): string {
   if (total <= 0 || amount <= 0) return '0,0%'
   const value = BigInt(amount)
   const base = BigInt(total)
-  const tenths = (value * 1000n * 2n + base) / (base * 2n)
-  if (tenths === 0n) return '<0,1%'
+  const scaled = value * 1000n
+  if (scaled < base) return '<0,1%'
+  const tenths = (scaled * 2n + base) / (base * 2n)
   const whole = tenths / 10n
   const fraction = tenths % 10n
   return `${whole.toString()},${fraction.toString()}%`
@@ -55,12 +74,17 @@ export function ExpenseCategories({
     })
 
   const total = summary.expense_total
+  const allZero =
+    total === 0 && rows.every((row) => row.amount === 0)
   const hasAdjustments =
-    total < 0 || rows.some((row) => row.amount < 0)
-  const hasExpenses = total > 0 && !hasAdjustments
-  const noOperations = summary.sold_quantity === 0 && total === 0
+    !allZero && (total < 0 || rows.some((row) => row.amount < 0))
+  const hasExpenses = total > 0 && !rows.some((row) => row.amount < 0)
+  const noOperations = summary.sold_quantity === 0 && allZero
   const reportLabel =
     groupBy === 'product' ? 'Расходы по товарам' : 'Расходы по маркетплейсам'
+  const fractionDigits: 0 | 2 =
+    total % 100 !== 0 || rows.some((row) => row.amount % 100 !== 0) ? 2 : 0
+  const money = (amount: number) => formatBlockMoney(amount, fractionDigits)
 
   const categoryHref = (metric: ExpenseMetric) =>
     reportHref(period, groupBy, metric)
@@ -83,7 +107,7 @@ export function ExpenseCategories({
         {noOperations ? (
           <div className="flex flex-col gap-3">
             <p className="text-[22px] leading-[30px] font-semibold tabular-nums">
-              {formatMoney(total)}
+              {money(total)}
             </p>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
@@ -103,62 +127,82 @@ export function ExpenseCategories({
           <>
             <div className="grid gap-1">
               <p className="text-[22px] leading-[30px] font-semibold tabular-nums">
-                {formatMoney(total)}
+                {money(total)}
               </p>
-              {!hasExpenses && (
+              {allZero ? (
+                <p className="text-xs leading-[18px] text-muted-foreground">
+                  За этот период расходов нет
+                </p>
+              ) : hasAdjustments ? (
                 <p className="text-xs leading-[18px] text-muted-foreground">
                   Показаны суммы с учётом корректировок
                 </p>
-              )}
+              ) : null}
             </div>
             <ul className="flex flex-col gap-3">
               {rows.map((row) => {
+                const isLink = row.amount > 0
                 const share = formatShare(row.amount, total)
                 const barWidth = hasExpenses
                   ? `${(row.amount / total) * 100}%`
                   : undefined
-                return (
-                  <li key={row.metric} data-category={row.metric}>
-                    <a
-                      href={categoryHref(row.metric)}
-                      className="group flex min-h-11 flex-col gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-                    >
-                      <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <span className="min-w-0 flex-1 basis-32 text-sm leading-5 font-medium wrap-anywhere group-hover:underline group-hover:underline-offset-4">
-                          {row.label}
+                const content = (
+                  <>
+                    <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="min-w-0 flex-1 basis-32 text-sm leading-5 font-medium wrap-anywhere group-hover:underline group-hover:underline-offset-4">
+                        {row.label}
+                      </span>
+                      <span className="ml-auto flex shrink-0 items-baseline gap-2 tabular-nums">
+                        <span className="text-sm leading-5 font-medium">
+                          {money(row.amount)}
                         </span>
-                        <span className="ml-auto flex shrink-0 items-baseline gap-2 tabular-nums">
-                          <span className="text-sm leading-5 font-medium">
-                            {formatMoney(row.amount)}
+                        {hasExpenses && (
+                          <span className="w-[58px] shrink-0 text-right text-sm leading-5 text-muted-foreground">
+                            {share}
                           </span>
-                          {hasExpenses && (
-                            <span className="w-[58px] shrink-0 text-right text-sm leading-5 text-muted-foreground">
-                              {share}
-                            </span>
-                          )}
+                        )}
+                        {isLink && (
                           <ChevronRight
                             aria-hidden="true"
                             className="size-4 shrink-0 self-center text-muted-foreground transition-transform group-hover:translate-x-0.5"
                           />
-                        </span>
+                        )}
                       </span>
-                      {hasExpenses && (
+                    </span>
+                    {hasExpenses && (
+                      <span
+                        aria-hidden="true"
+                        className="block h-1.5 w-full overflow-hidden rounded-sm bg-secondary"
+                      >
                         <span
-                          aria-hidden="true"
-                          className="block h-1.5 w-full overflow-hidden rounded-sm bg-secondary"
-                        >
-                          <span
-                            className="block h-full rounded-sm bg-primary"
-                            style={{ width: barWidth }}
-                          />
-                        </span>
-                      )}
+                          className="block h-full rounded-sm bg-primary"
+                          style={{ width: barWidth }}
+                        />
+                      </span>
+                    )}
+                    {isLink && (
                       <span className="sr-only">
                         {hasExpenses
                           ? 'от всех расходов, открыть отчёт'
                           : 'открыть отчёт'}
                       </span>
-                    </a>
+                    )}
+                  </>
+                )
+                return (
+                  <li key={row.metric} data-category={row.metric}>
+                    {isLink ? (
+                      <a
+                        href={categoryHref(row.metric)}
+                        className="group flex min-h-11 flex-col gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                      >
+                        {content}
+                      </a>
+                    ) : (
+                      <div className="flex min-h-11 flex-col gap-2">
+                        {content}
+                      </div>
+                    )}
                   </li>
                 )
               })}
