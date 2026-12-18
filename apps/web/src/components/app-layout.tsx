@@ -16,6 +16,7 @@ import {
   normalizeJournalSearch,
   normalizeOverviewSearch,
   normalizePeriodSearch,
+  normalizeReportSearch,
   normalizeSearchForPath,
   periodToSearch,
   replacePeriodInSearch,
@@ -56,7 +57,7 @@ export function AppLayout() {
     overview: 'Финансовый обзор',
     inventory: 'Остатки',
     journal: journalMetric ? 'Журнал продаж' : 'Журнал',
-    report: 'Отчёт по товарам',
+    report: 'expense' in canonicalSearch ? 'Отчёт по расходам' : 'Отчёт по товарам',
   }[route]
 
   useEffect(() => {
@@ -87,7 +88,7 @@ export function AppLayout() {
     } else {
       navigate({
         to: '/report',
-        search: normalizePeriodSearch(periodToSearch(nextPeriod)),
+        search: prev => normalizeReportSearch(replacePeriodInSearch(prev, nextPeriod)),
         resetScroll: false,
       })
     }

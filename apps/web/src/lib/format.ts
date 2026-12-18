@@ -1,15 +1,27 @@
 import type { Marketplace } from './api'
 
+const integerFormat = new Intl.NumberFormat('ru-RU')
+
 export function formatMoney(kopecks: number): string {
   const absolute = Math.abs(kopecks)
-  const fractionDigits = absolute % 100 === 0 ? 0 : 2
-  const amount = new Intl.NumberFormat('ru-RU', {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: 2,
-  })
-    .format(absolute / 100)
-    .replace(/[\u00A0\u202F]/g, ' ')
-  return `${kopecks < 0 ? '−' : ''}${amount} ₽`
+  const rubles = integerFormat.format(Math.floor(absolute / 100)).replace(/[\u00A0\u202F]/g, ' ')
+  const fraction = absolute % 100
+  return `${kopecks < 0 ? '−' : ''}${rubles}${fraction ? ',' + String(fraction).padStart(2, '0') : ''} ₽`
+}
+
+export function formatSummaryMoney(kopecks: number): string {
+  const absolute = Math.abs(kopecks)
+  if (absolute < 100_000_000) return formatMoney(kopecks)
+
+  const units = ['млн', 'млрд', 'трлн']
+  let index = 0
+  let hundredths = Math.round(absolute / 1_000_000)
+  while (hundredths >= 100_000 && index < units.length - 1) {
+    index++
+    hundredths = Math.round(absolute / (1_000_000 * 1000 ** index))
+  }
+  const amount = (hundredths / 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 })
+  return `${kopecks < 0 ? '−' : ''}${amount} ${units[index]} ₽`
 }
 
 export function formatQuantity(quantity: number): string {

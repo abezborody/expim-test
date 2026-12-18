@@ -165,10 +165,9 @@ test('shows the default period overview from the live API and expense categories
   await expect(ranking.getByText('1 290 ₽', { exact: true })).toBeVisible()
   const expenseBreakdown = page.getByRole('region', { name: 'Расходы по категориям' })
   await expect(ranking.locator('[style*="conic-gradient"]')).toBeVisible()
-  await expect(expenseBreakdown.getByText('+', { exact: true })).toHaveCount(6)
-  await expect(expenseBreakdown.getByText('= Расходы')).toHaveCount(3)
-  for (const text of ['450 ₽', '150 ₽', '250 ₽', '1 290 ₽', 'Себестоимость FIFO', '4 000 ₽']) {
-    await expect(expenseBreakdown.getByText(text, { exact: true }).first()).toBeVisible()
+  await expect(expenseBreakdown.getByRole('listitem')).toHaveCount(3)
+  for (const text of ['53,5%', '25,6%', '20,9%', '1 290 ₽']) {
+    await expect(expenseBreakdown.getByText(text, { exact: true })).toBeVisible()
   }
   expect(summaryRequests.length).toBeGreaterThan(0)
   expect(
@@ -456,4 +455,84 @@ test('switches inclusive local periods and clears the preset on manual edits', a
   await expectNoHorizontalOverflow(page)
   await start.fill('2026-12-05')
   await expect(presets.getByRole('button', { pressed: true })).toHaveCount(0)
+})
+
+test('keeps long rankings compact and exposes exact large amounts', async ({ page }) => {
+  const groups = Array.from({ length: 20 }, (_, i) => ({
+    key: i + 1,
+    name: `Позиция ${i + 1}`,
+    sale_ids: [i + 1],
+    metrics: {
+      ...baseline,
+      expense_total: (i + 1) * 100,
+      expenses: { commission: (i + 1) * 100, logistics: 0, advertising: 0 },
+    },
+  }))
+  await page.route('**/api/analytics/breakdown**', route => route.fulfill({ json: groups }))
+  await page.route('**/api/analytics/summary**', route => route.fulfill({ json: {
+    ...baseline,
+    revenue: 1234567890,
+    profit: -125000000,
+    stock_value: 124000000000,
+    expenses: { commission: 21000, logistics: 0, advertising: 0 },
+    expense_total: 21000,
+  } }))
+  await page.goto('/')
+  const summary = page.getByRole('region', { name: 'Показатели за период' })
+  const revenue = summary.getByText('12,35 млн ₽')
+  await expect(revenue).toBeVisible()
+  await expect(summary.getByText('−1,25 млн ₽')).toBeVisible()
+  await expect(summary.getByText('1,24 млрд ₽')).toBeVisible()
+  await revenue.hover()
+  const tooltip = summary.getByRole('tooltip')
+  await expect(tooltip).toHaveText('12 345 678,90 ₽')
+  await page.mouse.move(0, 0)
+  const info = summary.getByRole('button', { name: /Точная сумма, Выручка/ })
+  await info.focus()
+  await expect(tooltip).toBeVisible()
+  await info.press('Escape')
+  await expect(tooltip).toHaveCount(0)
+  await summary.getByRole('button', { name: /Точная сумма, В товарах/ }).click()
+  await expect(tooltip).toHaveText('1 240 000 000 ₽')
+  const ranking = page.getByRole('region', { name: 'Аналитика за период' })
+  const expenses = page.getByRole('region', { name: 'Расходы по категориям' })
+  await expect(ranking.getByRole('listitem')).toHaveCount(6)
+  await expect(ranking.getByRole('listitem').last()).toContainText('Другие (15)120 ₽')
+  await expect(expenses.getByRole('listitem')).toHaveCount(3)
+  await expect(expenses.getByRole('link', { name: /Комиссия/ })).toContainText('210 ₽')
+  await ranking.getByRole('button', { name: 'Показать все (20)' }).press('Enter')
+  await expect(ranking.getByRole('listitem')).toHaveCount(20)
+  await expect(ranking.getByRole('listitem').last()).toContainText('Позиция 1')
+  await ranking.getByRole('button', { name: 'Свернуть' }).press('Space')
+  await expectNoHorizontalOverflow(page)
+})
+
+test.describe('touch access to large amounts', () => {
+  test.use({ hasTouch: true })
+
+  test('shows the exact stock value separately from opening inventory', async ({ page }) => {
+    await page.route('**/api/analytics/summary**', route => route.fulfill({
+      json: { ...baseline, stock_value: 123456789 },
+    }))
+    await page.goto('/')
+    const summary = page.getByRole('region', { name: 'Показатели за период' })
+    await summary.getByRole('button', { name: /Точная сумма, В товарах/ }).tap()
+    await expect(summary.getByRole('tooltip')).toHaveText('1 234 567,89 ₽')
+    await summary.getByRole('button', { name: /^В товарах/ }).tap()
+    await expect(summary).toHaveCount(0)
+  })
+})
+
+test('expense links retain period and grouping independently of the ranked metric', async ({ page }) => {
+  await page.goto('/?from=2026-12-05&groupBy=marketplace&metric=revenue&to=2026-12-07')
+  const card = page.getByRole('region', { name: 'Расходы по категориям' })
+  const link = card.getByRole('link', { name: /Комиссия/ })
+  await expect(link).toContainText('53,5%')
+  await expect(link).toHaveAttribute('href', '/report?expense=commission&from=2026-12-05&groupBy=marketplace&to=2026-12-07')
+  await link.press('Enter')
+  await expect(page.getByText('540 ₽', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('150 ₽', { exact: true }).first()).toBeVisible()
+  await expectNoHorizontalOverflow(page)
+  await page.goBack()
+  await expect(link).toBeVisible()
 })

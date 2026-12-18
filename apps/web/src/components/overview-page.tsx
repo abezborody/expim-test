@@ -1,6 +1,8 @@
+import { ExpenseCategories } from '@/components/expense-categories'
+import { reportHref } from '@/lib/expense-links'
 import { Fragment, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, Info } from 'lucide-react'
 
 import { SaleDetailsButton } from '@/components/sale-details-button'
 import { Button } from '@/components/ui/button'
@@ -37,6 +39,7 @@ import {
   formatDate,
   formatMarketplace,
   formatMoney,
+  formatSummaryMoney,
   formatPercent,
   formatQuantity,
 } from '@/lib/format'
@@ -49,12 +52,6 @@ const queryOptions = {
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
 }
-
-const expenseLabels = {
-  commission: 'Комиссия',
-  logistics: 'Логистика',
-  advertising: 'Реклама',
-} as const
 
 type SortKey = 'profit' | 'expense_total' | 'margin_percent'
 type SortDirection = 'asc' | 'desc'
@@ -197,34 +194,80 @@ function SummaryCard({
   onClick,
 }: {
   title: string
-  value: string
+  value: number | string
   onClick?: () => void
 }) {
+  const [dismissed, setDismissed] = useState(false)
+  const label = typeof value === 'number' ? formatSummaryMoney(value) : value
+  const exact = typeof value === 'number' ? formatMoney(value) : value
+  const compact = label !== exact
   const content = (
     <>
-      <div className="text-sm font-medium text-muted-foreground">{title}</div>
-      <div className="text-2xl font-semibold tabular-nums">{value}</div>
+      <div className={cn('text-sm font-medium text-muted-foreground', compact && 'pr-5')}>{title}</div>
+      <div className={cn(
+        'font-semibold tabular-nums wrap-anywhere',
+        label.length > 12 ? 'text-[clamp(0.875rem,12cqi,1.5rem)]' :
+          label.length > 9 ? 'text-[clamp(1rem,14cqi,1.5rem)]' : 'text-2xl',
+      )}>{label}</div>
     </>
   )
-
-  if (!onClick) {
-    return (
-      <Card role="group" aria-label={title} className="gap-3 px-4 py-4 md:px-5 md:py-5">
-        {content}
-      </Card>
-    )
-  }
-
+  const layout = '@container flex h-full w-full flex-col gap-3 px-4 py-4 md:px-5 md:py-5'
   return (
-    <Card className="gap-0 overflow-hidden p-0 transition-colors hover:bg-accent/40">
-      <button
-        type="button"
-        onClick={onClick}
-        className="flex h-full w-full flex-col gap-3 px-4 py-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:px-5 md:py-5"
-      >
-        {content}
-      </button>
+    <Card
+      role={onClick ? undefined : 'group'}
+      aria-label={onClick ? undefined : title}
+      className="group/summary relative min-w-0 gap-0 p-0"
+      onMouseEnter={() => setDismissed(false)}
+    >
+      {onClick ? (
+        <button
+          type="button"
+          onClick={onClick}
+          className={cn(layout, 'rounded-xl text-left transition-colors outline-none hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50')}
+        >
+          {content}
+        </button>
+      ) : <div className={layout}>{content}</div>}
+      {compact && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Точная сумма, ${title} — ${exact}`}
+          className="absolute top-2 right-1 text-muted-foreground md:top-3 md:right-2"
+          onClick={(event) => {
+            event.currentTarget.focus()
+            setDismissed(false)
+          }}
+          onFocus={() => setDismissed(false)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setDismissed(true)
+          }}
+        >
+          <Info />
+        </Button>
+      )}
+      {compact && !dismissed && (
+        <span role="tooltip" className="pointer-events-none absolute top-full inset-x-0 z-10 hidden rounded-md bg-foreground px-1 py-2 text-center text-sm text-background shadow-md group-hover/summary:block group-focus-within/summary:block">
+          {exact}
+        </span>
+      )}
     </Card>
+  )
+}
+
+const previewSize = 5
+
+function ExpandGroups({ count, expanded, onChange }: {
+  count: number
+  expanded: boolean
+  onChange: (expanded: boolean) => void
+}) {
+  if (count <= previewSize) return null
+  return (
+    <Button variant="outline" size="sm" aria-expanded={expanded} onClick={() => onChange(!expanded)}>
+      {expanded ? 'Свернуть' : `Показать все (${count})`}
+    </Button>
   )
 }
 
@@ -242,7 +285,11 @@ function distribution(values: number[], total: number) {
   return `conic-gradient(${stops.join(', ')})`
 }
 
-function MarginRings({ rows }: { rows: BreakdownGroup[] }) {
+function MarginRings({ rows, expanded, groupLink }: {
+  rows: BreakdownGroup[]
+  expanded: boolean
+  groupLink: (group: BreakdownGroup) => string
+}) {
   const scale = rows.reduce((max, group) => {
     const margin = groupMetricValue(group, 'margin_percent')
     return Math.max(max, Math.abs(margin ?? 0))
@@ -251,7 +298,7 @@ function MarginRings({ rows }: { rows: BreakdownGroup[] }) {
   return (
     <div className="grid gap-5">
       <ol className="flex flex-wrap justify-center gap-y-6">
-        {rows.map((group) => {
+        {(expanded ? rows : rows.slice(0, previewSize)).map((group) => {
           const margin = groupMetricValue(group, 'margin_percent')
           const loss = margin !== null && margin < 0
           const color = loss ? 'var(--destructive)' : 'var(--primary)'
@@ -274,7 +321,7 @@ function MarginRings({ rows }: { rows: BreakdownGroup[] }) {
                   {formatPercent(group.metrics.margin_percent)}
                 </span>
               </div>
-              <span className="text-center text-sm font-medium wrap-anywhere">{group.name}</span>
+              <a href={groupLink(group)} className="text-center text-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:ring-2">{group.name}</a>
             </li>
           )
         })}
@@ -289,25 +336,33 @@ function MarginRings({ rows }: { rows: BreakdownGroup[] }) {
 }
 
 function RankingCard({
+  period,
   groups,
   groupBy,
   metric,
   onMetricChange,
   summary,
 }: {
+  period: Period
   groups: BreakdownGroup[]
   groupBy: GroupBy
   metric: RankingMetric
   onMetricChange: (metric: RankingMetric) => void
   summary: Summary
 }) {
+  const [expanded, setExpanded] = useState(false)
   const rows = sortRankedGroups(groups, metric)
+  const groupLink = (group: BreakdownGroup) => reportHref(period, groupBy, 'expense_total', group.key)
+  const visible = expanded ? rows : rows.slice(0, previewSize)
   const values = rows
     .map((group) => groupMetricValue(group, metric))
     .filter((value): value is number => value !== null)
   const { range, zero } = barGeometry(values)
   const total = metric === 'margin_percent' ? 0 : summary[metric]
   const showRing = total > 0 && values.length > 0 && values.every(value => value >= 0)
+  const segments = showRing ? values.slice(0, previewSize) : []
+  const remaining = showRing ? total - segments.reduce((sum, value) => sum + value, 0) : 0
+  if (showRing && rows.length > previewSize) segments.push(remaining)
   const expenseMax = groups.reduce(
     (max, group) => Math.max(max, group.metrics.expense_total),
     0,
@@ -316,9 +371,11 @@ function RankingCard({
     expenseMax > 0
       ? groups.filter((group) => group.metrics.expense_total === expenseMax)
       : []
+  const leaderNames = expenseLeaders.slice(0, previewSize).map(group => group.name).join(', ')
+  const extraLeaders = expenseLeaders.length - previewSize
   const leader =
     expenseLeaders.length > 0
-      ? `${expenseLeaders.map((group) => group.name).join(', ')} — ${formatMoney(expenseMax)}`
+      ? `${leaderNames}${extraLeaders > 0 ? ` и ещё ${extraLeaders}` : ''} — ${formatMoney(expenseMax)}`
       : '—'
   const groupLabel = groupBy === 'product' ? 'Товары' : 'Маркетплейсы'
 
@@ -349,7 +406,7 @@ function RankingCard({
             ))}
           </ToggleGroup>
         </div>
-        <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+        <p className="rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere text-muted-foreground">
           Лидер по расходам:{' '}
           <span className="font-medium text-foreground">{leader}</span>
         </p>
@@ -360,14 +417,14 @@ function RankingCard({
             Нет данных за период
           </p>
         ) : metric === 'margin_percent' ? (
-          <MarginRings rows={rows} />
+          <MarginRings groupLink={groupLink} rows={rows} expanded={expanded} />
         ) : showRing ? (
           <div className="flex flex-col items-center justify-center gap-6">
             <div
-              className="grid size-52 place-items-center md:size-64 rounded-full"
-              style={{ backgroundImage: distribution(values, total) }}
+              className="grid size-[174px] place-items-center md:size-64 rounded-full"
+              style={{ backgroundImage: distribution(segments, total) }}
             >
-              <div className="grid size-36 content-center md:size-44 gap-1 rounded-full bg-card px-2 text-center">
+              <div className="grid size-32 content-center md:size-44 gap-1 rounded-full bg-card px-2 text-center">
                 <span className="text-xs text-muted-foreground">Итого за период</span>
                 <span className="wrap-anywhere text-lg font-semibold tabular-nums">
                   {formatPeriodMetric(summary, metric)}
@@ -375,20 +432,27 @@ function RankingCard({
               </div>
             </div>
             <ol className="w-full min-w-0 divide-y">
-              {rows.map((group, index) => (
+              {visible.map((group, index) => (
                 <li key={groupKey(group)} className="flex items-center gap-2 py-3 text-sm">
-                  <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ backgroundColor: segmentColor(index) }} />
-                  <span className="flex-1 wrap-anywhere">{group.name}</span>
+                  <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ backgroundColor: segmentColor(Math.min(index, previewSize)) }} />
+                  <a href={groupLink(group)} className="flex-1 wrap-anywhere underline-offset-4 hover:underline focus-visible:ring-2">{group.name}</a>
                   <span className="wrap-anywhere text-right font-semibold tabular-nums">
                     {formatGroupMetric(group, metric)}
                   </span>
                 </li>
               ))}
+              {rows.length > previewSize && !expanded && (
+                <li className="flex items-center gap-2 py-3 text-sm">
+                  <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ backgroundColor: segmentColor(previewSize) }} />
+                  <span className="flex-1">Другие ({rows.length - previewSize})</span>
+                  <span className="text-right font-semibold tabular-nums">{formatMoney(remaining)}</span>
+                </li>
+              )}
             </ol>
           </div>
         ) : (
           <ol className="flex flex-col gap-4">
-            {rows.map((group) => {
+            {visible.map((group) => {
               const value = groupMetricValue(group, metric)
               const label = formatGroupMetric(group, metric)
               const barLeft =
@@ -404,9 +468,7 @@ function RankingCard({
               return (
                 <li key={groupKey(group)} className="grid gap-1.5">
                   <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="min-w-0 wrap-anywhere font-medium">
-                      {group.name}
-                    </span>
+                    <a href={groupLink(group)} className="min-w-0 wrap-anywhere font-medium underline-offset-4 hover:underline focus-visible:ring-2">{group.name}</a>
                     <span className="shrink-0 tabular-nums">{label}</span>
                   </div>
                   <div
@@ -437,83 +499,13 @@ function RankingCard({
             })}
           </ol>
         )}
+        <ExpandGroups count={rows.length} expanded={expanded} onChange={setExpanded} />
         {!showRing && (
           <div className="flex items-baseline justify-between gap-3 border-t pt-3 text-sm font-medium">
             <span>Итого за период</span>
             <span className="tabular-nums">{formatPeriodMetric(summary, metric)}</span>
           </div>
         )}
-      </CardContent>
-    </Card>
-  )
-}
-
-function ExpenseEquation({ metrics }: { metrics: Pick<Summary, 'expenses' | 'expense_total'> }) {
-  const keys = Object.keys(expenseLabels) as (keyof typeof expenseLabels)[]
-  return (
-    <div className="grid grid-cols-3 items-center gap-y-2 text-center text-sm tabular-nums">
-      {keys.map((key, index) => (
-        <div key={key} className="relative min-w-0 px-1">
-          {index > 0 && (
-            <span className="absolute top-1/2 left-0 -translate-1/2 text-muted-foreground">+</span>
-          )}
-          <div className="text-xs text-muted-foreground">{expenseLabels[key]}</div>
-          <div className="wrap-anywhere font-medium">{formatMoney(metrics.expenses[key])}</div>
-        </div>
-      ))}
-      <div className="col-span-full flex justify-between gap-2 border-t pt-2 font-semibold">
-        <span>= Расходы</span>
-        <span className="wrap-anywhere">{formatMoney(metrics.expense_total)}</span>
-      </div>
-    </div>
-  )
-}
-
-function ExpenseBreakdownCard({
-  groups,
-  summary,
-  groupBy,
-}: {
-  groups: BreakdownGroup[]
-  summary: Summary
-  groupBy: GroupBy
-}) {
-  const rows = sortRankedGroups(groups, 'expense_total')
-  return (
-    <Card role="region" aria-label="Расходы по категориям">
-      <CardHeader>
-        <h3 className="font-semibold">Расходы по категориям</h3>
-        <CardDescription>
-          {groupBy === 'product' ? 'По товарам' : 'По маркетплейсам'} и итог за период
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {rows.length > 0 && (
-          <ul className="flex flex-col gap-3">
-            {rows.map((group) => (
-              <li
-                key={groupKey(group)}
-                className="grid gap-2 rounded-lg border p-3"
-              >
-                <h4 className="wrap-anywhere text-sm font-semibold">{group.name}</h4>
-                <ExpenseEquation metrics={group.metrics} />
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="grid gap-3">
-          <div className="grid gap-2 rounded-lg bg-muted p-3">
-            <h4 className="text-sm font-semibold">Итого расходов за период</h4>
-            <ExpenseEquation metrics={summary} />
-          </div>
-          <div className="flex items-baseline justify-between gap-3 border-t pt-3 text-sm">
-            <span>Себестоимость FIFO</span>
-            <span className="tabular-nums">{formatMoney(summary.cost)}</span>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Себестоимость FIFO учитывается отдельно и не входит в расходы.
-          </p>
-        </div>
       </CardContent>
     </Card>
   )
@@ -728,7 +720,9 @@ function BreakdownTable({
                       {formatMoney(group.metrics.cost)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatMoney(group.metrics.expense_total)}
+                      <a className="underline decoration-dotted underline-offset-4" href={reportHref(period, groupBy, 'expense_total', group.key)}>
+                        {formatMoney(group.metrics.expense_total)}
+                      </a>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatMoney(group.metrics.profit)}
@@ -841,7 +835,9 @@ function LoadingOverview() {
           <Skeleton className="h-5 w-48" />
         </CardHeader>
         <CardContent>
-          <Skeleton className="h-48 w-full" />
+          <p className="font-semibold">Расходы по категориям</p>
+          <Skeleton className="my-4 h-8 w-32" />
+          {[0, 1, 2].map(index => <Skeleton key={index} className="mt-3 h-11 w-full" />)}
         </CardContent>
       </Card>
     </div>
@@ -854,18 +850,6 @@ function LoadingBreakdown() {
       <p role="status" className="sr-only">
         Загрузка разбивки…
       </p>
-      <div className="grid gap-4 @min-[850px]/main:grid-cols-2 md:gap-6">
-        {Array.from({ length: 2 }, (_, index) => (
-          <Card key={index}>
-            <CardHeader>
-              <Skeleton className="h-5 w-40" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-[220px] w-full" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
       <Card>
         <CardHeader>
           <Skeleton className="h-5 w-48" />
@@ -943,6 +927,11 @@ export function OverviewPage({
   }
 
   const data = summary.data
+  const groupTotal = breakdown.data?.reduce((sum, group) => sum + group.metrics.expense_total, 0)
+  const categoryTotal = Object.values(data.expenses).reduce((sum, amount) => sum + amount, 0)
+  const difference = data.expense_total - (
+    categoryTotal !== data.expense_total ? categoryTotal : groupTotal ?? data.expense_total
+  )
 
   const handleSort = (key: SortKey) => {
     setSort((current) =>
@@ -962,13 +951,13 @@ export function OverviewPage({
         className={summaryGrid}
       >
         <h2 className="col-span-full text-lg font-semibold">Показатели за период</h2>
-        <SummaryCard title="Выручка" value={formatMoney(data.revenue)} />
-        <SummaryCard title="Расходы" value={formatMoney(data.expense_total)} />
-        <SummaryCard title="Прибыль" value={formatMoney(data.profit)} />
+        <SummaryCard title="Выручка" value={data.revenue} />
+        <SummaryCard title="Расходы" value={data.expense_total} />
+        <SummaryCard title="Прибыль" value={data.profit} />
         <SummaryCard title="Маржинальность" value={formatPercent(data.margin_percent)} />
         <SummaryCard
           title="В товарах"
-          value={formatMoney(data.stock_value)}
+          value={data.stock_value}
           onClick={onOpenInventory}
         />
       </section>
@@ -1001,56 +990,68 @@ export function OverviewPage({
         </ToggleGroup>
       </div>
 
-      {breakdown.isError ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Финансовый обзор</CardTitle>
-            <CardDescription>Не удалось загрузить обзор</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p role="alert" className="mb-4 text-sm text-destructive">
-              Проверьте период и подключение к API, затем попробуйте ещё раз.
-            </p>
-            <Button
-              disabled={breakdown.isFetching}
-              onClick={() => void breakdown.refetch()}
-            >
-              Повторить
-            </Button>
-          </CardContent>
-        </Card>
-      ) : breakdown.isPending ? (
-        <LoadingBreakdown />
-      ) : (
-        <>
-          <div className="grid gap-4 @min-[850px]/main:grid-cols-2 md:gap-6">
-            <RankingCard
-              groups={breakdown.data}
-              groupBy={groupBy}
-              metric={rankingMetric}
-              onMetricChange={onRankingMetricChange}
-              summary={data}
-            />
-            <ExpenseBreakdownCard
-              groups={breakdown.data}
-              summary={data}
-              groupBy={groupBy}
-            />
-          </div>
-          <BreakdownTable
-            groups={breakdown.data}
-            summary={data}
-            groupBy={groupBy}
-            sort={sort}
-            onSort={handleSort}
+      <div className="grid items-start gap-4 @min-[974px]/main:grid-cols-2 md:gap-6">
+        {breakdown.isError ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Финансовый обзор</CardTitle>
+              <CardDescription>Не удалось загрузить обзор</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p role="alert" className="mb-4 text-sm text-destructive">
+                Проверьте период и подключение к API, затем попробуйте ещё раз.
+              </p>
+              <Button
+                disabled={breakdown.isFetching}
+                onClick={() => void breakdown.refetch()}
+              >
+                Повторить
+              </Button>
+            </CardContent>
+          </Card>
+        ) : breakdown.isPending ? (
+          <LoadingBreakdown />
+        ) : (
+          <RankingCard
             period={period}
-            onOpenSale={(saleId, trigger) => {
-              returnFocusRef.current = trigger
-              setSelectedSaleId(saleId)
-              setPanelOpen(true)
-            }}
+            key={`ranking-${groupBy}-${period.from}-${period.to}`}
+            groups={breakdown.data}
+            groupBy={groupBy}
+            metric={rankingMetric}
+            onMetricChange={onRankingMetricChange}
+            summary={data}
           />
-        </>
+        )}
+        <ExpenseCategories
+          period={period}
+          onChangePeriod={() => document.querySelector<HTMLInputElement>('[aria-label="Начало периода"]')?.click()}
+          summary={data}
+          groupBy={groupBy}
+        />
+      </div>
+      {difference !== 0 && !summary.isFetching && !breakdown.isFetching && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+          Итог расходов не подтверждён. Расхождение — {formatMoney(Math.abs(difference))}.
+          <Button variant="outline" onClick={() => {
+            void summary.refetch()
+            void breakdown.refetch()
+          }}>Обновить данные</Button>
+        </div>
+      )}
+      {breakdown.isSuccess && (
+        <BreakdownTable
+          groups={breakdown.data}
+          summary={data}
+          groupBy={groupBy}
+          sort={sort}
+          onSort={handleSort}
+          period={period}
+          onOpenSale={(saleId, trigger) => {
+            returnFocusRef.current = trigger
+            setSelectedSaleId(saleId)
+            setPanelOpen(true)
+          }}
+        />
       )}
       <SalePanel
         saleId={selectedSaleId}

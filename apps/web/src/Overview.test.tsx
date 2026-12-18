@@ -120,12 +120,8 @@ it('opens the overview for the default period and renders static server metrics,
   expect(within(expenseCard).getAllByText('270 ₽').length).toBeGreaterThan(0)
   expect(within(expenseCard).getAllByText('Реклама').length).toBeGreaterThan(0)
   expect(within(expenseCard).getAllByText('330 ₽').length).toBeGreaterThan(0)
-  expect(within(expenseCard).getByText('450 ₽')).toBeTruthy()
-  expect(within(expenseCard).getByText('150 ₽')).toBeTruthy()
-  expect(within(expenseCard).getByText('250 ₽')).toBeTruthy()
   expect(within(expenseCard).getByText('1 290 ₽')).toBeTruthy()
-  expect(within(expenseCard).getByText('4 000 ₽')).toBeTruthy()
-  expect(within(expenseCard).getByText('Себестоимость FIFO')).toBeTruthy()
+  expect(within(expenseCard).getByRole('link', { name: /Комиссия/ }).getAttribute('href')).toContain('expense=commission')
   expect(summaryQueries).toEqual(['?date_from=2026-12-01&date_to=2026-12-07'])
 })
 
@@ -255,9 +251,7 @@ it('shows zero sales with dashed percentages and keeps available stock', async (
   expect(within(screen.getByRole('group', { name: 'Маржинальность' })).getByText('—')).toBeTruthy()
   expect(screen.getByText('3 800 ₽')).toBeTruthy()
   expect(screen.getAllByText('0 ₽').length).toBeGreaterThanOrEqual(3)
-  expect(screen.getAllByText('Комиссия').length).toBeGreaterThan(0)
-  expect(screen.getAllByText('Логистика').length).toBeGreaterThan(0)
-  expect(screen.getAllByText('Реклама').length).toBeGreaterThan(0)
+  expect(screen.getByText(/расходов нет/)).toBeTruthy()
   const ranking = screen.getByRole('region', { name: 'Аналитика за период' })
   expect(within(ranking).getByText('Нет данных за период')).toBeTruthy()
   expect(within(ranking).getByText(/Лидер по расходам:/).textContent).toContain('—')
@@ -392,4 +386,21 @@ it('retries both summary and breakdown after a combined read failure', async () 
   await waitFor(() => expect(screen.queryByText('Не удалось загрузить обзор')).toBeNull())
   expect(summaryCalls).toBe(2)
   expect(breakdownCalls).toBe(2)
+})
+
+it('keeps kopecks, tiny nonzero shares and zero categories distinct', async () => {
+  server.use(
+    http.get('/api/analytics/summary', () => HttpResponse.json({
+      ...summary,
+      expense_total: 100001,
+      expenses: { commission: 100000, logistics: 1, advertising: 0 },
+    })),
+    http.get('/api/analytics/breakdown', () => HttpResponse.json([])),
+  )
+  renderApp()
+  const card = within(await screen.findByRole('region', { name: 'Расходы по категориям' }))
+  expect(card.getByText('1 000,01 ₽')).toBeTruthy()
+  expect(card.getByText('1 000,00 ₽')).toBeTruthy()
+  expect(card.getByRole('link', { name: /Логистика/ }).textContent).toContain('<0,1%')
+  expect(card.queryByRole('link', { name: /Реклама/ })).toBeNull()
 })

@@ -180,7 +180,7 @@ test('shows SPEC product and marketplace rows, chart labels, summary total and k
   await expect(chart.getByRole('radio', { name: 'Расходы' })).toHaveAttribute('aria-checked', 'true')
   await expect(chart.getByText(/Лидер по расходам:/)).toContainText('Товар А')
   const expenseBreakdown = page.getByRole('region', { name: 'Расходы по категориям' })
-  for (const text of ['450 ₽', '150 ₽', '250 ₽', '690 ₽', '270 ₽', '330 ₽', '1 290 ₽', 'Себестоимость FIFO', '4 000 ₽']) {
+  for (const text of ['690 ₽', '270 ₽', '330 ₽', '1 290 ₽', '53,5%', '25,6%', '20,9%']) {
     await expect(expenseBreakdown.getByText(text, { exact: true }).first()).toBeVisible()
   }
   const summary = page.getByRole('region', { name: 'Показатели за период' })
@@ -234,10 +234,12 @@ test('shows SPEC product and marketplace rows, chart labels, summary total and k
   await expect(chart.getByRole('listitem').nth(0)).toContainText('990 ₽')
   await expect(chart.getByRole('listitem').nth(1)).toContainText('300 ₽')
   await expect(chart.getByText(/Лидер по расходам:/)).toContainText('Ozon')
-  await expect(expenseBreakdown.getByRole('listitem').nth(0)).toContainText('540 ₽')
-  await expect(expenseBreakdown.getByRole('listitem').nth(0)).toContainText('220 ₽')
-  await expect(expenseBreakdown.getByRole('listitem').nth(0)).toContainText('230 ₽')
-  await expect(expenseBreakdown.getByRole('listitem').nth(1)).toContainText('300 ₽')
+  const articles = expenseBreakdown.getByRole('listitem')
+  await expect(articles).toHaveCount(3)
+  await expect(articles.nth(0)).toContainText('690 ₽')
+  await expect(articles.nth(1)).toContainText('330 ₽')
+  await expect(articles.nth(2)).toContainText('270 ₽')
+  await expect(articles.first().getByRole('link')).toHaveAttribute('href', '/report?expense=commission&groupBy=marketplace')
   await expect(page.locator('.recharts-pie-sector')).toHaveCount(0)
   await expect(summary.getByText('1 610 ₽', { exact: true })).toBeVisible()
   await expect(summary.getByRole('group', { name: 'Маржинальность' }).getByText('23,33%', { exact: true })).toBeVisible()

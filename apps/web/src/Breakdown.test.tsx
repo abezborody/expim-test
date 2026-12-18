@@ -179,20 +179,13 @@ it('requests the product breakdown with period and grouping, and renders chart, 
   expect(within(chart).getByText('1 290 ₽')).toBeTruthy()
 
   const categoryCard = screen.getByRole('region', { name: 'Расходы по категориям' })
-  expect(within(categoryCard).getAllByRole('listitem')).toHaveLength(2)
-  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('Товар А')
-  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('850 ₽')
-  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('450 ₽')
-  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('150 ₽')
-  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('250 ₽')
-  expect(within(categoryCard).getAllByRole('listitem')[1].textContent).toContain('Товар Б')
-  expect(within(categoryCard).getAllByRole('listitem')[1].textContent).toContain('440 ₽')
-  expect(within(categoryCard).getByText('690 ₽')).toBeTruthy()
-  expect(within(categoryCard).getByText('270 ₽')).toBeTruthy()
-  expect(within(categoryCard).getByText('330 ₽')).toBeTruthy()
-  expect(within(categoryCard).getByText('1 290 ₽')).toBeTruthy()
-  expect(within(categoryCard).getByText('Себестоимость FIFO')).toBeTruthy()
-  expect(within(categoryCard).getByText('4 000 ₽')).toBeTruthy()
+  const articles = within(categoryCard).getAllByRole('listitem')
+  expect(articles).toHaveLength(3)
+  for (const [i, text] of ['Комиссия', 'Реклама', 'Логистика'].entries()) {
+    expect(articles[i].textContent).toContain(text)
+    expect(articles[i].textContent).toContain(['53,5%', '25,6%', '20,9%'][i])
+  }
+  expect(categoryCard.textContent).not.toContain('FIFO')
 
   const rows = bodyRowNames()
   expect(rows).toHaveLength(2)
@@ -288,12 +281,9 @@ it('switches grouping for chart and table and includes period and grouping in re
     screen.getByRole('radio', { name: 'Товары' }).getAttribute('aria-checked'),
   ).toBe('false')
   const categoryCard = screen.getByRole('region', { name: 'Расходы по категориям' })
-  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('Ozon')
-  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('540 ₽')
-  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('220 ₽')
-  expect(within(categoryCard).getAllByRole('listitem')[0].textContent).toContain('230 ₽')
-  expect(within(categoryCard).getAllByRole('listitem')[1].textContent).toContain('WB')
-  expect(within(categoryCard).getAllByRole('listitem')[1].textContent).toContain('300 ₽')
+  const commission = within(categoryCard).getByRole('link', { name: /Комиссия/ })
+  expect(commission.getAttribute('href')).toContain('groupBy=marketplace')
+  expect(commission.textContent).toContain('690')
 })
 
 it('sorts profit, expenses and margin numerically in both directions and always keeps undefined margin last', async () => {
@@ -551,7 +541,7 @@ it('shows an empty breakdown for a period without sales while keeping available 
   expect(within(chart).getByText('Нет данных за период')).toBeTruthy()
   expect(chart.textContent).not.toContain('NaN')
   const categoryCard = screen.getByRole('region', { name: 'Расходы по категориям' })
-  expect(within(categoryCard).getAllByText('0 ₽').length).toBeGreaterThanOrEqual(4)
+  expect(categoryCard.textContent).toContain('расходов нет')
   const table = screen.getByRole('table')
   expect(within(table).queryByText('Товар А')).toBeNull()
   const rows = within(table).getAllByRole('row')

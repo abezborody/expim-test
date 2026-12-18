@@ -1,3 +1,4 @@
+import { ExpenseReport } from '@/components/expense-report'
 import {
   createRootRoute,
   createRoute,
@@ -21,6 +22,7 @@ import {
   normalizeJournalSearch,
   normalizeOverviewSearch,
   normalizePeriodSearch,
+  normalizeReportSearch,
   normalizeSearchForPath,
   parseAppSearch,
   type JournalSearch,
@@ -110,7 +112,17 @@ function JournalRoute() {
 
 function ReportRoute() {
   const search = useSearch({ from: '/report' })
-  return <ProductReportPage period={resolvePeriod(search)} />
+  const period = resolvePeriod(search)
+  if (!search.expense) return <ProductReportPage period={period} />
+  return (
+    <ExpenseReport
+      key={stringifyAppSearch(search)}
+      period={period}
+      groupBy={search.groupBy ?? 'product'}
+      metric={search.expense}
+      group={search.group}
+    />
+  )
 }
 
 const indexRoute = createRoute({
@@ -137,7 +149,7 @@ const journalRoute = createRoute({
 const reportRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/report',
-  validateSearch: normalizePeriodSearch,
+  validateSearch: normalizeReportSearch,
   component: ReportRoute,
 })
 

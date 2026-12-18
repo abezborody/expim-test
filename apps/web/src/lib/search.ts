@@ -123,6 +123,27 @@ export function normalizePeriodSearch(raw: object): PeriodSearch {
   return parsePeriod(raw)
 }
 
+const expenseSchema = z.enum(['expense_total', 'commission', 'advertising', 'logistics'])
+
+export interface ReportSearch extends PeriodSearch {
+  expense?: z.infer<typeof expenseSchema>
+  groupBy?: OverviewGroupBy
+  group?: string
+}
+
+export function normalizeReportSearch(raw: object): ReportSearch {
+  const values = raw as Record<string, unknown>
+  const result: ReportSearch = parsePeriod(values)
+  const expense = expenseSchema.safeParse(values.expense)
+  if (!expense.success) return result
+  result.expense = expense.data
+  const marketplace = values.groupBy === 'marketplace'
+  if (marketplace) result.groupBy = 'marketplace'
+  const group = (marketplace ? marketplaceSchema : productIdSchema).safeParse(values.group)
+  if (group.success) result.group = String(group.data)
+  return result
+}
+
 export function normalizeOverviewSearch(raw: object): OverviewSearch {
   const values = raw as Record<string, unknown>
   const result: OverviewSearch = { ...parsePeriod(values) }
@@ -193,7 +214,7 @@ export function normalizeSearchForPath(
     case '/journal':
       return normalizeJournalSearch(raw)
     case '/report':
-      return normalizePeriodSearch(raw)
+      return normalizeReportSearch(raw)
     default:
       return null
   }
